@@ -1,0 +1,91 @@
+"""LangGraph 工作流构建器。
+
+使用 LangGraph 1.0 StateGraph API 将所有节点和路由组装为完整工作流：
+START -> input_normalize -> planner -> [route] -> solution -> engineer
+      -> reviewer -> [route] -> human_approval -> [route] -> package_output -> END
+"""
+
+from __future__ import annotations
+
+from langgraph.graph import StateGraph, START, END
+from langgraph.checkpoint.memory import MemorySaver
+
+from app.graph.state import AgentState
+from app.graph.router import (
+    route_after_planner,
+    route_after_reviewer,
+    route_after_human_approval,
+)
+from app.agents.orchestrator_agent import (
+    input_normalize_node,
+    human_clarification_node,
+    human_approval_node,
+    package_output_node,
+)
+from app.agents.planner_agent import planner_node
+from app.agents.solution_agent import solution_node
+from app.agents.engineer_agent import engineer_node
+from app.agents.reviewer_agent import reviewer_node
+
+
+def build_graph(checkpointer: MemorySaver | None = None):
+    """构建并编译 LangGraph 工作流。
+
+    Returns:
+        编译后的 CompiledGraph 实例。
+    """
+    builder = StateGraph(AgentState)
+
+    # ── 注册所有节点 ──────────────────────────────────────────
+    builder.add_node("input_normalize", input_normalize_node)
+    builder.add_node("planner", planner_node)
+    builder.add_node("human_clarification", human_clarification_node)
+    builder.add_node("solution", solution_node)
+    builder.add_node("engineer", engineer_node)
+    builder.add_node("reviewer", reviewer_node)
+    builder.add_node("human_approval", human_approval_node)
+    builder.add_node("package_output", package_output_node)
+
+    # ── 固定边 ────────────────────────────────────────────────
+    # START -> input_normalize -> planner
+    builder.add_edge(START, "input_normalize")
+    builder.add_edge("input_normalize", "planner")
+
+    # human_clarification -> planner（重新进入 Planner）
+    builder.add_edge("human_clarification", "planner")
+
+    # solution -> engineer -> reviewer
+    builder.add_edge("solution", "engineer")
+    builder.add_edge("engineer", "reviewer")
+
+    # package_output -> END
+    builder.add_edge("package_output", END)
+
+    # ── 条件边 ────────────────────────────────────────────────
+    # planner -> human_clarification | solution
+    builder.add_conditional_edges("planner", route_after_planner)
+
+    # reviewer -> human_approval | solution | engineer
+    builder.add_conditional_edges("reviewer", route_after_reviewer)
+
+    # human_approval -> package_output | solution
+    builder.add_conditional_edges("human_approval", route_after_human_approval)
+
+    # ── 编译 ──────────────────────────────────────────────────
+    if checkpointer is None:
+        checkpointer = MemorySaver()
+
+    graph = builder.compile(checkpointer=checkpointer)
+    return graph
+
+
+# 便捷的默认实例（懒加载）
+_default_graph = None
+
+
+def get_graph():
+    """获取默认的编译后工作流实例。"""
+    global _default_graph
+    if _default_graph is None:
+        _default_graph = build_graph()
+    return _default_graph

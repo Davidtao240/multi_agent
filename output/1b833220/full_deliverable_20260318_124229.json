@@ -1,0 +1,1026 @@
+{
+  "user_input": "我想开发一个在线教育平台，支持视频课程、直播教学、作业提交和成绩管理…",
+  "normalized_input": "开发一个在线教育平台，支持视频课程播放、实时直播教学、学生作业提交以及成绩管理功能。",
+  "clarified_requirement": {
+    "goal": "开发一个支持视频课程播放、实时直播教学、学生作业提交和成绩管理的在线教育平台。",
+    "constraints": [
+      "需支持视频课程的稳定播放",
+      "需实现实时直播教学功能，保证低延迟与高可用性",
+      "作业提交系统需支持多种文件格式",
+      "成绩管理需具备录入、查询和统计能力"
+    ],
+    "target_audience": "教师、学生及教育机构管理人员",
+    "core_features": [
+      "点播视频课程播放（支持暂停、回放、倍速等基础控制）",
+      "实时互动直播教学（含音视频通信、聊天、举手等功能）",
+      "学生端作业提交（支持文档、图片、压缩包等常见格式）",
+      "教师端成绩录入与管理，学生端成绩查看，以及按班级/课程的成绩统计"
+    ],
+    "open_questions": [
+      "是否需要支持移动端（iOS/Android）或仅限Web端？",
+      "用户身份体系如何设计？是否包含家长角色？",
+      "直播是否需要录制并自动转为点播课程？",
+      "成绩管理是否需要对接外部教务系统或支持导出报表？",
+      "是否有用户规模或并发量预期（如同时在线直播人数）？"
+    ],
+    "assumptions": [
+      "平台初期面向中小型教育机构或独立讲师使用",
+      "用户已具备基本网络环境，可流畅观看视频和参与直播",
+      "作业提交无需复杂防作弊机制（如AI查重、屏幕监控等）",
+      "成绩数据仅在平台内部使用，暂不考虑与第三方系统深度集成"
+    ],
+    "priority": "high"
+  },
+  "prd_doc": {
+    "product_name": "EduLive Online Learning Platform",
+    "positioning": "EduLive 是一个面向中小型教育机构和独立讲师的一站式在线教学平台，集视频课程点播、低延迟实时直播互动、作业提交与成绩管理于一体，帮助教师高效授课、学生便捷学习、管理者轻松运营。",
+    "user_stories": [
+      {
+        "role": "学生",
+        "action": "登录平台后可观看已购买或被分配的视频课程，支持暂停、回放、倍速播放等操作",
+        "benefit": "灵活安排学习节奏，提升学习效率"
+      },
+      {
+        "role": "学生",
+        "action": "在指定课程页面参与实时直播课，使用音视频、聊天、举手等功能与教师互动",
+        "benefit": "获得接近线下课堂的沉浸式学习体验"
+      },
+      {
+        "role": "学生",
+        "action": "在课程作业区上传文档、图片或压缩包格式的作业文件",
+        "benefit": "便捷完成并提交多样化形式的课后任务"
+      },
+      {
+        "role": "学生",
+        "action": "在个人中心查看各课程的成绩及教师评语",
+        "benefit": "及时了解学习成果与改进方向"
+      },
+      {
+        "role": "教师",
+        "action": "创建并管理直播课程，实时与学生互动，并可选择录制直播内容",
+        "benefit": "高效开展线上教学并积累教学资源"
+      },
+      {
+        "role": "教师",
+        "action": "为学生录入作业或考试成绩，支持按班级/课程批量操作",
+        "benefit": "简化成绩管理流程，提升教学管理效率"
+      },
+      {
+        "role": "教育机构管理员",
+        "action": "查看所辖班级/课程的整体成绩统计报表",
+        "benefit": "掌握教学质量与学生表现，辅助决策"
+      }
+    ],
+    "feature_modules": [
+      {
+        "name": "视频课程点播系统",
+        "description": "支持教师上传、管理视频课程，学生端可流畅播放并使用基础控制功能",
+        "priority": "P0",
+        "sub_features": [
+          "视频上传与转码（HLS/DASH）",
+          "播放器支持暂停、回放、0.5x–2.0x 倍速",
+          "课程章节结构管理",
+          "观看进度自动保存"
+        ]
+      },
+      {
+        "name": "实时直播教学系统",
+        "description": "提供低延迟、高可用的音视频直播互动能力，支持课堂常用交互功能",
+        "priority": "P0",
+        "sub_features": [
+          "WebRTC 或低延迟 RTMP 直播推流",
+          "学生端音视频开关控制",
+          "实时文字聊天（含教师禁言）",
+          "学生举手请求发言",
+          "直播状态监控与自动重连"
+        ]
+      },
+      {
+        "name": "作业提交与批阅系统",
+        "description": "学生可提交多种格式作业，教师可查看、评分并添加评语",
+        "priority": "P0",
+        "sub_features": [
+          "支持 .doc/.docx, .pdf, .jpg/.png, .zip/.rar 等格式上传",
+          "作业截止时间控制",
+          "教师端作业列表与批阅界面",
+          "评语与分数反馈"
+        ]
+      },
+      {
+        "name": "成绩管理模块",
+        "description": "支持成绩录入、查询、统计与可视化展示",
+        "priority": "P0",
+        "sub_features": [
+          "教师手动录入或批量导入成绩",
+          "学生端按课程查看成绩与评语",
+          "管理员按班级/课程生成平均分、及格率等统计",
+          "成绩数据导出为 CSV 报表"
+        ]
+      },
+      {
+        "name": "用户身份与权限体系",
+        "description": "基于角色（学生、教师、管理员）的访问控制与功能隔离",
+        "priority": "P1",
+        "sub_features": [
+          "三类核心角色定义",
+          "课程与班级归属关系管理",
+          "权限粒度控制（如仅教师可发布作业）"
+        ]
+      },
+      {
+        "name": "直播录制与回放（可选）",
+        "description": "直播结束后自动生成点播回放视频，关联至对应课程",
+        "priority": "P1",
+        "sub_features": [
+          "自动录制并转码",
+          "回放视频自动归档至课程章节",
+          "教师可选择是否开启录制"
+        ]
+      },
+      {
+        "name": "Web 端响应式界面",
+        "description": "支持主流浏览器，适配桌面与平板设备",
+        "priority": "P1",
+        "sub_features": [
+          "Chrome/Firefox/Safari/Edge 兼容",
+          "响应式布局（暂不开发原生 App）"
+        ]
+      }
+    ],
+    "user_flows": [
+      {
+        "name": "学生观看点播课程",
+        "steps": [
+          "登录平台",
+          "进入‘我的课程’页面",
+          "点击某课程进入详情页",
+          "选择章节开始播放视频",
+          "使用播放器控件进行暂停、倍速等操作",
+          "系统自动记录观看进度"
+        ]
+      },
+      {
+        "name": "教师发起直播课",
+        "steps": [
+          "登录平台",
+          "进入课程管理页",
+          "点击‘开始直播’按钮",
+          "系统初始化音视频设备",
+          "学生加入直播间",
+          "教师授课并使用聊天/举手功能互动",
+          "（可选）系统自动录制直播"
+        ]
+      },
+      {
+        "name": "学生提交作业",
+        "steps": [
+          "进入课程页面",
+          "点击‘作业’标签",
+          "查看作业要求与截止时间",
+          "点击‘上传作业’",
+          "选择本地文件（支持多格式）",
+          "确认提交"
+        ]
+      },
+      {
+        "name": "教师录入成绩",
+        "steps": [
+          "进入课程管理页",
+          "点击‘成绩管理’",
+          "选择作业或考试项",
+          "为每位学生输入分数与评语",
+          "保存或批量导出"
+        ]
+      },
+      {
+        "name": "管理员查看成绩统计",
+        "steps": [
+          "登录管理后台",
+          "选择班级或课程",
+          "查看成绩分布、平均分、及格率等指标",
+          "（可选）导出 CSV 报表"
+        ]
+      }
+    ],
+    "non_functional_requirements": [
+      {
+        "category": "性能",
+        "description": "视频点播首帧加载时间 ≤3 秒；直播端到端延迟 ≤800ms；支持单场直播并发 ≥500 人",
+        "metric": "延迟、并发、加载时间"
+      },
+      {
+        "category": "可用性",
+        "description": "平台整体可用性 ≥99.5%；关键功能（直播、点播）故障恢复时间 ≤5 分钟",
+        "metric": "SLA、MTTR"
+      },
+      {
+        "category": "安全性",
+        "description": "用户密码加密存储（bcrypt）；直播与点播链接带时效 Token 防盗链；作业文件类型白名单校验",
+        "metric": "认证、授权、防攻击"
+      },
+      {
+        "category": "兼容性",
+        "description": "支持 Chrome、Firefox、Safari 最新两个版本；适配 1024px 以上屏幕分辨率",
+        "metric": "浏览器、设备"
+      },
+      {
+        "category": "可维护性",
+        "description": "模块化架构，日志集中采集，关键操作留痕审计",
+        "metric": "日志、监控、部署"
+      }
+    ],
+    "success_metrics": [
+      "视频课程平均完课率 ≥60%",
+      "直播课平均参与率 ≥75%",
+      "作业按时提交率 ≥80%",
+      "教师成绩录入完成率 ≥90%（课程结束后7天内）",
+      "用户 NPS ≥40",
+      "平台月活跃用户（MAU）季度环比增长 ≥15%"
+    ],
+    "out_of_scope": [
+      "移动端原生 App（iOS/Android）开发",
+      "家长角色及通知功能",
+      "AI 查重、屏幕监控等防作弊机制",
+      "与外部教务系统（如 SAP、教务处系统）的 API 对接",
+      "多语言国际化支持",
+      "虚拟教室 3D 环境或元宇宙教学场景"
+    ]
+  },
+  "technical_design": {
+    "architecture_overview": "EduLive 平台采用微服务架构，将核心功能模块解耦为独立服务，通过 API 网关统一接入。前端使用响应式 Web 应用（React + TypeScript），后端服务基于 Node.js/Python 构建，视频处理与直播依赖云厂商（如阿里云、AWS 或自建）的媒体服务。数据库采用主从 PostgreSQL 存储结构化数据，Redis 用于会话与缓存，对象存储（如 S3/OSS）用于视频与作业文件。",
+    "architecture_style": "微服务架构（Microservices）",
+    "services": [
+      {
+        "name": "Auth Service",
+        "responsibility": "用户认证、角色权限校验、JWT Token 管理",
+        "tech_stack": [
+          "Node.js",
+          "Passport.js",
+          "bcrypt",
+          "Redis"
+        ]
+      },
+      {
+        "name": "Course & Enrollment Service",
+        "responsibility": "管理课程元数据、章节结构、学生选课关系",
+        "tech_stack": [
+          "Python (FastAPI)",
+          "PostgreSQL"
+        ]
+      },
+      {
+        "name": "Video On-Demand (VOD) Service",
+        "responsibility": "处理视频上传、转码（HLS/DASH）、播放授权、进度记录",
+        "tech_stack": [
+          "FFmpeg",
+          "AWS MediaConvert / Aliyun MPS",
+          "S3/OSS",
+          "Node.js"
+        ]
+      },
+      {
+        "name": "Live Streaming Service",
+        "responsibility": "管理直播房间、WebRTC/RTMP 推拉流、互动状态同步（聊天、举手）",
+        "tech_stack": [
+          "WebRTC SFU (如 Mediasoup)",
+          "Socket.IO",
+          "Redis Pub/Sub",
+          "Go (可选)"
+        ]
+      },
+      {
+        "name": "Assignment & Grading Service",
+        "responsibility": "作业提交、文件校验、成绩录入、评语管理",
+        "tech_stack": [
+          "Python (Django REST)",
+          "PostgreSQL",
+          "S3/OSS"
+        ]
+      },
+      {
+        "name": "Analytics & Reporting Service",
+        "responsibility": "生成成绩统计报表（平均分、及格率）、支持 CSV 导出",
+        "tech_stack": [
+          "Python (Pandas)",
+          "PostgreSQL",
+          "Celery"
+        ]
+      },
+      {
+        "name": "API Gateway",
+        "responsibility": "统一入口、路由、限流、认证透传",
+        "tech_stack": [
+          "Kong / Express Gateway"
+        ]
+      },
+      {
+        "name": "Frontend Web App",
+        "responsibility": "提供响应式 UI，集成播放器、直播组件、作业表单等",
+        "tech_stack": [
+          "React 18",
+          "TypeScript",
+          "Redux Toolkit",
+          "video.js",
+          "Mediasoup Client"
+        ]
+      }
+    ],
+    "db_schema": {
+      "database_type": "PostgreSQL (主从复制)",
+      "tables": [
+        {
+          "table_name": "users",
+          "description": "用户基本信息",
+          "columns": [
+            {
+              "name": "id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "主键"
+            },
+            {
+              "name": "email",
+              "type": "VARCHAR(255)",
+              "nullable": false,
+              "description": "唯一登录邮箱"
+            },
+            {
+              "name": "password_hash",
+              "type": "TEXT",
+              "nullable": false,
+              "description": "bcrypt 加密密码"
+            },
+            {
+              "name": "role",
+              "type": "ENUM('student','teacher','admin')",
+              "nullable": false,
+              "description": "用户角色"
+            },
+            {
+              "name": "created_at",
+              "type": "TIMESTAMP",
+              "nullable": false,
+              "description": "注册时间"
+            }
+          ],
+          "indexes": [
+            "UNIQUE(email)"
+          ]
+        },
+        {
+          "table_name": "courses",
+          "description": "课程信息",
+          "columns": [
+            {
+              "name": "id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "主键"
+            },
+            {
+              "name": "title",
+              "type": "VARCHAR(255)",
+              "nullable": false,
+              "description": "课程标题"
+            },
+            {
+              "name": "teacher_id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "教师外键"
+            },
+            {
+              "name": "is_live_enabled",
+              "type": "BOOLEAN",
+              "nullable": false,
+              "default": "false",
+              "description": "是否启用直播"
+            },
+            {
+              "name": "created_at",
+              "type": "TIMESTAMP",
+              "nullable": false,
+              "description": "创建时间"
+            }
+          ],
+          "indexes": [
+            "FOREIGN KEY (teacher_id) REFERENCES users(id)"
+          ]
+        },
+        {
+          "table_name": "enrollments",
+          "description": "学生选课关系",
+          "columns": [
+            {
+              "name": "student_id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "学生外键"
+            },
+            {
+              "name": "course_id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "课程外键"
+            },
+            {
+              "name": "enrolled_at",
+              "type": "TIMESTAMP",
+              "nullable": false,
+              "description": "选课时间"
+            }
+          ],
+          "indexes": [
+            "PRIMARY KEY (student_id, course_id)",
+            "FOREIGN KEY (student_id) REFERENCES users(id)",
+            "FOREIGN KEY (course_id) REFERENCES courses(id)"
+          ]
+        },
+        {
+          "table_name": "chapters",
+          "description": "课程章节",
+          "columns": [
+            {
+              "name": "id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "主键"
+            },
+            {
+              "name": "course_id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "所属课程"
+            },
+            {
+              "name": "title",
+              "type": "VARCHAR(255)",
+              "nullable": false,
+              "description": "章节标题"
+            },
+            {
+              "name": "video_url",
+              "type": "TEXT",
+              "nullable": true,
+              "description": "点播视频 HLS URL"
+            },
+            {
+              "name": "order_index",
+              "type": "INTEGER",
+              "nullable": false,
+              "description": "排序序号"
+            }
+          ],
+          "indexes": [
+            "FOREIGN KEY (course_id) REFERENCES courses(id)"
+          ]
+        },
+        {
+          "table_name": "watch_progress",
+          "description": "学生观看进度",
+          "columns": [
+            {
+              "name": "student_id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "学生ID"
+            },
+            {
+              "name": "chapter_id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "章节ID"
+            },
+            {
+              "name": "progress_seconds",
+              "type": "INTEGER",
+              "nullable": false,
+              "description": "已观看秒数"
+            },
+            {
+              "name": "updated_at",
+              "type": "TIMESTAMP",
+              "nullable": false,
+              "description": "最后更新时间"
+            }
+          ],
+          "indexes": [
+            "PRIMARY KEY (student_id, chapter_id)",
+            "FOREIGN KEY (student_id) REFERENCES users(id)",
+            "FOREIGN KEY (chapter_id) REFERENCES chapters(id)"
+          ]
+        },
+        {
+          "table_name": "assignments",
+          "description": "作业任务",
+          "columns": [
+            {
+              "name": "id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "主键"
+            },
+            {
+              "name": "course_id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "所属课程"
+            },
+            {
+              "name": "title",
+              "type": "VARCHAR(255)",
+              "nullable": false,
+              "description": "作业标题"
+            },
+            {
+              "name": "description",
+              "type": "TEXT",
+              "nullable": true,
+              "description": "作业描述"
+            },
+            {
+              "name": "due_at",
+              "type": "TIMESTAMP",
+              "nullable": false,
+              "description": "截止时间"
+            },
+            {
+              "name": "created_at",
+              "type": "TIMESTAMP",
+              "nullable": false,
+              "description": "创建时间"
+            }
+          ],
+          "indexes": [
+            "FOREIGN KEY (course_id) REFERENCES courses(id)"
+          ]
+        },
+        {
+          "table_name": "submissions",
+          "description": "学生作业提交",
+          "columns": [
+            {
+              "name": "id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "主键"
+            },
+            {
+              "name": "assignment_id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "作业ID"
+            },
+            {
+              "name": "student_id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "学生ID"
+            },
+            {
+              "name": "file_url",
+              "type": "TEXT",
+              "nullable": false,
+              "description": "OSS/S3 文件路径"
+            },
+            {
+              "name": "file_type",
+              "type": "VARCHAR(20)",
+              "nullable": false,
+              "description": "文件扩展名（白名单校验）"
+            },
+            {
+              "name": "submitted_at",
+              "type": "TIMESTAMP",
+              "nullable": false,
+              "description": "提交时间"
+            }
+          ],
+          "indexes": [
+            "UNIQUE(assignment_id, student_id)",
+            "FOREIGN KEY (assignment_id) REFERENCES assignments(id)",
+            "FOREIGN KEY (student_id) REFERENCES users(id)"
+          ]
+        },
+        {
+          "table_name": "grades",
+          "description": "成绩记录",
+          "columns": [
+            {
+              "name": "submission_id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "提交ID（一对一）"
+            },
+            {
+              "name": "score",
+              "type": "NUMERIC(5,2)",
+              "nullable": true,
+              "description": "分数（0-100）"
+            },
+            {
+              "name": "comment",
+              "type": "TEXT",
+              "nullable": true,
+              "description": "教师评语"
+            },
+            {
+              "name": "graded_at",
+              "type": "TIMESTAMP",
+              "nullable": true,
+              "description": "评分时间"
+            }
+          ],
+          "indexes": [
+            "PRIMARY KEY (submission_id)",
+            "FOREIGN KEY (submission_id) REFERENCES submissions(id)"
+          ]
+        },
+        {
+          "table_name": "live_sessions",
+          "description": "直播会话记录",
+          "columns": [
+            {
+              "name": "id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "主键"
+            },
+            {
+              "name": "course_id",
+              "type": "UUID",
+              "nullable": false,
+              "description": "课程ID"
+            },
+            {
+              "name": "start_time",
+              "type": "TIMESTAMP",
+              "nullable": false,
+              "description": "开始时间"
+            },
+            {
+              "name": "end_time",
+              "type": "TIMESTAMP",
+              "nullable": true,
+              "description": "结束时间"
+            },
+            {
+              "name": "recording_url",
+              "type": "TEXT",
+              "nullable": true,
+              "description": "录制回放URL"
+            },
+            {
+              "name": "is_recorded",
+              "type": "BOOLEAN",
+              "nullable": false,
+              "default": "false",
+              "description": "是否开启录制"
+            }
+          ],
+          "indexes": [
+            "FOREIGN KEY (course_id) REFERENCES courses(id)"
+          ]
+        }
+      ],
+      "relationships": [
+        "users (1) —— (N) enrollments",
+        "courses (1) —— (N) chapters",
+        "courses (1) —— (N) assignments",
+        "assignments (1) —— (1) submissions —— (1) grades",
+        "courses (1) —— (N) live_sessions"
+      ]
+    },
+    "api_endpoints": [
+      {
+        "method": "POST",
+        "path": "/auth/login",
+        "description": "用户登录，返回 JWT Token",
+        "request_body": "{ \"email\": \"string\", \"password\": \"string\" }",
+        "response_body": "{ \"token\": \"string\", \"user\": { \"id\", \"role\" } }",
+        "auth_required": false
+      },
+      {
+        "method": "GET",
+        "path": "/courses/enrolled",
+        "description": "学生获取已选课程列表",
+        "request_body": "N/A",
+        "response_body": "[ { \"id\", \"title\", \"teacher_id\" } ]",
+        "auth_required": true
+      },
+      {
+        "method": "GET",
+        "path": "/courses/{courseId}/chapters",
+        "description": "获取课程章节列表（含视频URL）",
+        "request_body": "N/A",
+        "response_body": "[ { \"id\", \"title\", \"video_url\", \"order_index\" } ]",
+        "auth_required": true
+      },
+      {
+        "method": "PUT",
+        "path": "/watch-progress",
+        "description": "更新观看进度",
+        "request_body": "{ \"chapter_id\": \"uuid\", \"progress_seconds\": int }",
+        "response_body": "{ \"success\": true }",
+        "auth_required": true
+      },
+      {
+        "method": "POST",
+        "path": "/live/start",
+        "description": "教师发起直播（返回推流地址和房间ID）",
+        "request_body": "{ \"course_id\": \"uuid\" }",
+        "response_body": "{ \"room_id\": \"string\", \"publish_url\": \"string\" }",
+        "auth_required": true
+      },
+      {
+        "method": "GET",
+        "path": "/live/join/{roomId}",
+        "description": "学生加入直播间（返回拉流地址和互动Token）",
+        "request_body": "N/A",
+        "response_body": "{ \"play_url\": \"string\", \"socket_token\": \"string\" }",
+        "auth_required": true
+      },
+      {
+        "method": "POST",
+        "path": "/assignments/{assignmentId}/submit",
+        "description": "学生提交作业（预签名上传后回调）",
+        "request_body": "{ \"file_url\": \"string\", \"file_type\": \"string\" }",
+        "response_body": "{ \"submission_id\": \"uuid\" }",
+        "auth_required": true
+      },
+      {
+        "method": "GET",
+        "path": "/assignments/{assignmentId}/submissions",
+        "description": "教师获取作业提交列表",
+        "request_body": "N/A",
+        "response_body": "[ { \"student_id\", \"file_url\", \"score\", \"comment\" } ]",
+        "auth_required": true
+      },
+      {
+        "method": "PUT",
+        "path": "/grades/{submissionId}",
+        "description": "教师录入成绩与评语",
+        "request_body": "{ \"score\": number, \"comment\": \"string\" }",
+        "response_body": "{ \"success\": true }",
+        "auth_required": true
+      },
+      {
+        "method": "GET",
+        "path": "/grades/course/{courseId}/report",
+        "description": "管理员获取课程成绩统计",
+        "request_body": "N/A",
+        "response_body": "{ \"avg_score\": number, \"pass_rate\": number, \"total_students\": int }",
+        "auth_required": true
+      },
+      {
+        "method": "GET",
+        "path": "/grades/course/{courseId}/export",
+        "description": "导出成绩 CSV（触发后台任务）",
+        "request_body": "N/A",
+        "response_body": "{ \"task_id\": \"uuid\" }",
+        "auth_required": true
+      }
+    ],
+    "tech_risks": [
+      {
+        "risk": "WebRTC 在复杂网络环境下连接失败或延迟高",
+        "impact": "直播体验下降，学生无法参与互动",
+        "mitigation": "采用 SFU 架构（如 Mediasoup）+ TURN 服务器；提供 RTMP 降级方案；前端实现自动重连与网络质量提示"
+      },
+      {
+        "risk": "视频转码耗时长，影响课程发布效率",
+        "impact": "教师需等待较长时间才能发布课程",
+        "mitigation": "使用云厂商异步转码服务（如 AWS MediaConvert）；前端显示转码进度；支持低分辨率快速预览"
+      },
+      {
+        "risk": "作业文件上传被恶意利用（如上传脚本）",
+        "impact": "平台安全风险",
+        "mitigation": "严格文件类型白名单（.pdf, .docx, .jpg, .png, .zip, .rar）；OSS 设置 Content-Type 强制覆盖；后端二次校验 Magic Number"
+      },
+      {
+        "risk": "高并发直播导致媒体服务器资源耗尽",
+        "impact": "直播卡顿或中断",
+        "mitigation": "媒体服务水平扩展；使用 Kubernetes 自动扩缩容；设置单房间人数上限（如500人）；监控 CPU/带宽指标"
+      },
+      {
+        "risk": "成绩数据一致性问题（如重复录入）",
+        "impact": "学生成绩错误",
+        "mitigation": "数据库唯一约束（submission_id）；前端防重复提交；操作日志审计"
+      }
+    ],
+    "code_scaffold": {
+      "directory_structure": [
+        "backend/",
+        "  ├── auth-service/",
+        "  ├── course-service/",
+        "  ├── vod-service/",
+        "  ├── live-service/",
+        "  ├── assignment-service/",
+        "  ├── reporting-service/",
+        "  └── gateway/",
+        "frontend/",
+        "  ├── public/",
+        "  ├── src/",
+        "  │   ├── components/",
+        "  │   ├── pages/",
+        "  │   ├── services/",
+        "// API 调用封装",
+        "  │   ├── utils/",
+        "// 播放器、直播 SDK 封装",
+        "  │   └── App.tsx",
+        "  └── package.json",
+        "infra/",
+        "  ├── docker-compose.yml",
+        "  ├── k8s/",
+        "  └── terraform/"
+      ],
+      "key_files": [
+        {
+          "path": "backend/live-service/src/rtc-room.ts",
+          "purpose": "WebRTC 房间管理逻辑（Mediasoup Worker）"
+        },
+        {
+          "path": "backend/vod-service/src/transcode-handler.ts",
+          "purpose": "监听视频上传事件，触发转码任务"
+        },
+        {
+          "path": "frontend/src/utils/LiveClient.ts",
+          "purpose": "封装 Mediasoup 客户端连接、音视频控制"
+        },
+        {
+          "path": "frontend/src/components/VideoPlayer.tsx",
+          "purpose": "基于 video.js 的播放器组件，支持倍速、进度保存"
+        },
+        {
+          "path": "backend/assignment-service/src/file-validator.ts",
+          "purpose": "作业文件类型与内容校验"
+        }
+      ],
+      "dependencies": [
+        "Backend: FastAPI, Express, Mediasoup, FFmpeg, Redis, SQLAlchemy",
+        "Frontend: React 18, TypeScript, video.js, mediasoup-client, axios, Redux Toolkit",
+        "Infra: Docker, Kubernetes, Prometheus/Grafana, ELK Stack"
+      ]
+    }
+  },
+  "code_scaffold": {
+    "directory_structure": [
+      "backend/",
+      "  ├── auth-service/",
+      "  ├── course-service/",
+      "  ├── vod-service/",
+      "  ├── live-service/",
+      "  ├── assignment-service/",
+      "  ├── reporting-service/",
+      "  └── gateway/",
+      "frontend/",
+      "  ├── public/",
+      "  ├── src/",
+      "  │   ├── components/",
+      "  │   ├── pages/",
+      "  │   ├── services/",
+      "// API 调用封装",
+      "  │   ├── utils/",
+      "// 播放器、直播 SDK 封装",
+      "  │   └── App.tsx",
+      "  └── package.json",
+      "infra/",
+      "  ├── docker-compose.yml",
+      "  ├── k8s/",
+      "  └── terraform/"
+    ],
+    "key_files": [
+      {
+        "path": "backend/live-service/src/rtc-room.ts",
+        "purpose": "WebRTC 房间管理逻辑（Mediasoup Worker）"
+      },
+      {
+        "path": "backend/vod-service/src/transcode-handler.ts",
+        "purpose": "监听视频上传事件，触发转码任务"
+      },
+      {
+        "path": "frontend/src/utils/LiveClient.ts",
+        "purpose": "封装 Mediasoup 客户端连接、音视频控制"
+      },
+      {
+        "path": "frontend/src/components/VideoPlayer.tsx",
+        "purpose": "基于 video.js 的播放器组件，支持倍速、进度保存"
+      },
+      {
+        "path": "backend/assignment-service/src/file-validator.ts",
+        "purpose": "作业文件类型与内容校验"
+      }
+    ],
+    "dependencies": [
+      "Backend: FastAPI, Express, Mediasoup, FFmpeg, Redis, SQLAlchemy",
+      "Frontend: React 18, TypeScript, video.js, mediasoup-client, axios, Redux Toolkit",
+      "Infra: Docker, Kubernetes, Prometheus/Grafana, ELK Stack"
+    ]
+  },
+  "review_result": {
+    "overall_score": 8.5,
+    "prd_score": 9.0,
+    "tech_score": 8.0,
+    "issues": [
+      {
+        "category": "一致性",
+        "severity": "medium",
+        "description": "PRD 中明确‘直播录制与回放’为 P1 功能，但技术设计中 live_sessions 表包含 recording_url 字段且支持自动录制，然而在 API 设计中缺少对录制状态控制和回放视频关联到课程章节的接口（如将录制视频作为新章节插入 chapters 表）。",
+        "suggestion": "补充 API 接口用于将直播录制结果自动注册为课程章节，并在 PRD 与技术方案中对齐该流程。",
+        "target": "solution"
+      },
+      {
+        "category": "完整性",
+        "severity": "high",
+        "description": "技术设计未明确如何实现‘观看进度自动保存’的防刷机制。当前 PUT /watch-progress 接口可被前端任意调用，存在学生伪造完课进度的风险，影响‘完课率 ≥60%’的成功指标可信度。",
+        "suggestion": "增加服务端校验逻辑（如最小观看时长、播放事件心跳上报），或结合播放器事件日志进行进度验证。",
+        "target": "engineer"
+      },
+      {
+        "category": "可实现性",
+        "severity": "medium",
+        "description": "直播系统同时提及 WebRTC 和低延迟 RTMP，但未明确主备策略。WebRTC 虽低延迟但 NAT 穿透失败率高，RTMP 延迟通常 >2s，难以满足‘端到端延迟 ≤800ms’的要求。",
+        "suggestion": "建议统一采用 WebRTC SFU 架构（如 Mediasoup）为主方案，仅在极端网络下提供 HLS 回退（非 RTMP），并在非功能需求中调整延迟指标或注明‘理想网络条件下’。",
+        "target": "engineer"
+      },
+      {
+        "category": "一致性",
+        "severity": "low",
+        "description": "PRD 的‘用户身份与权限体系’要求‘权限粒度控制（如仅教师可发布作业）’，但技术方案中未体现细粒度权限中间件或 RBAC 模型，仅依赖角色字段。",
+        "suggestion": "在 Auth Service 或各业务服务中增加基于资源（如 course_id）和操作（create_assignment）的权限校验逻辑。",
+        "target": "engineer"
+      },
+      {
+        "category": "完整性",
+        "severity": "medium",
+        "description": "作业提交流程中，API 设计为前端先上传文件再回调提交，但未说明如何生成预签名 URL（Presigned URL）及防止未授权上传。存在安全漏洞风险。",
+        "suggestion": "补充 assignment-service 提供 /assignments/{id}/upload-url 接口，验证用户身份和作业状态后返回临时上传凭证。",
+        "target": "engineer"
+      }
+    ],
+    "suggestions": [
+      "在技术设计中补充直播录制视频自动归档为课程章节的完整数据流与 API 接口，确保与 PRD P1 功能对齐。",
+      "增强观看进度保存机制的服务端校验能力，避免数据造假，保障核心成功指标的有效性。",
+      "明确直播传输协议的技术选型优先级，建议聚焦 WebRTC + TURN，并在非功能需求中合理设定延迟指标适用条件。",
+      "在权限体系中引入基于资源的操作级访问控制（如 CASL 或自定义策略），而不仅依赖角色枚举。",
+      "完善作业文件上传的安全流程，通过服务端签发预签名 URL 实现安全、受控的文件上传。"
+    ],
+    "passed": true,
+    "reflow_target": "none",
+    "summary": "PRD 文档结构清晰、用户故事完整、功能模块与非功能需求明确，质量较高。技术设计方案整体合理，采用微服务架构并选型主流技术栈，数据库设计基本覆盖业务场景。主要问题集中在部分功能实现细节缺失（如进度防刷、上传安全）、直播延迟指标与技术选型存在张力，以及录制回放与课程章节的集成未闭环。建议工程师团队在开发前补充上述细节，但整体方案已具备实施条件，无需回流至产品侧。"
+  },
+  "human_feedback": "",
+  "needs_human_clarification": false,
+  "human_approved": true,
+  "current_node": "package_output",
+  "next_action": "completed",
+  "reflow_count": 0,
+  "max_reflow_count": 2,
+  "error_message": "",
+  "memory_hits": [],
+  "execution_logs": [
+    {
+      "node": "input_normalize",
+      "timestamp": "2026-03-18T12:36:41.669049+00:00"
+    },
+    {
+      "node": "planner",
+      "timestamp": "2026-03-18T12:36:53.263431+00:00",
+      "needs_clarification": false
+    },
+    {
+      "node": "solution",
+      "timestamp": "2026-03-18T12:38:02.789035+00:00",
+      "feature_count": 7
+    },
+    {
+      "node": "engineer",
+      "timestamp": "2026-03-18T12:40:06.510346+00:00",
+      "api_count": 11,
+      "table_count": 9
+    },
+    {
+      "node": "reviewer",
+      "timestamp": "2026-03-18T12:40:37.907683+00:00",
+      "passed": true,
+      "overall_score": 8.5,
+      "reflow_target": "none"
+    },
+    {
+      "node": "human_approval",
+      "timestamp": "2026-03-18T12:42:29.702999+00:00",
+      "approved": true
+    },
+    {
+      "node": "package_output",
+      "timestamp": "2026-03-18T12:42:29.705002+00:00",
+      "action": "packaged"
+    }
+  ],
+  "metadata": {
+    "task_id": "1b833220",
+    "reflow_count": 0,
+    "generated_at": "2026-03-18T12:42:29.705002+00:00"
+  },
+  "task_id": "1b833220"
+}
