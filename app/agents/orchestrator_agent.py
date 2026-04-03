@@ -81,6 +81,7 @@ def human_clarification_node(state: AgentState) -> dict:
     return {
         "human_feedback": human_input if isinstance(human_input, str) else json.dumps(human_input, ensure_ascii=False),
         "needs_human_clarification": False,
+        "human_clarification_confirmed": True,
         "current_node": "human_clarification",
         "execution_logs": [
             {

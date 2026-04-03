@@ -48,6 +48,11 @@ class TaskStatusResponse(BaseModel):
     current_node: str
     reflow_count: int
     interrupt_info: dict | None = None
+    clarified_requirement: dict | None = None
+    user_input: str = ""
+    review_result: dict | None = None
+    prd_doc: dict | None = None
+    technical_design: dict | None = None
 
 
 # ── 存储运行中任务的 thread 配置 ──────────────────────────
@@ -57,6 +62,13 @@ _task_configs: dict[str, dict] = {}
 @router.on_event("startup")
 async def startup():
     await init_db()
+
+
+@router.get("")
+async def list_tasks_endpoint(limit: int = 50, offset: int = 0):
+    """列出历史任务。"""
+    tasks = await repo_task.list_tasks(limit=limit, offset=offset)
+    return tasks
 
 
 @router.post("", response_model=CreateTaskResponse)
@@ -128,12 +140,24 @@ async def get_task_status(task_id: str):
         except Exception:
             pass
 
+    # 从 state_snapshot 中获取各类数据
+    state_snapshot = task.get("state_snapshot") or {}
+    clarified_req = state_snapshot.get("clarified_requirement")
+    review_result = state_snapshot.get("review_result")
+    prd_doc = state_snapshot.get("prd_doc")
+    technical_design = state_snapshot.get("technical_design")
+
     return TaskStatusResponse(
         task_id=task["task_id"],
         status=task["status"],
         current_node=task["current_node"],
         reflow_count=task["reflow_count"],
         interrupt_info=interrupt_info,
+        clarified_requirement=clarified_req,
+        user_input=task.get("user_input", ""),
+        review_result=review_result,
+        prd_doc=prd_doc,
+        technical_design=technical_design,
     )
 
 

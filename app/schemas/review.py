@@ -15,6 +15,10 @@ class ReviewTargetType(str, Enum):
     ENGINEER = "engineer"
     NONE = "none"
 
+    # 添加 __reduce__ 方法以支持 msgpack 序列化
+    def __reduce__(self):
+        return (self.__class__, (self.value,))
+
 
 class ReviewIssue(BaseModel):
     """评审发现的问题。"""

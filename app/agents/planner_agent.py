@@ -45,8 +45,11 @@ def planner_node(state: AgentState) -> dict:
     result: ClarifiedRequirement = structured_llm.invoke(messages)
     result_dict = result.model_dump()
 
-    # 临时跳过澄清流程，直接设置为不需要澄清
-    needs_clarification = False
+    # 如果已经人工确认过，则不再进入澄清流程
+    if state.get("human_clarification_confirmed", False):
+        needs_clarification = False
+    else:
+        needs_clarification = result.needs_clarification
 
     logger.info(
         "Planner Agent 执行完成",
