@@ -1,45 +1,38 @@
-"""FastAPI 任务路由。
-
-提供 4 个核心 API 端点：
-- POST /tasks          创建任务
-- GET  /tasks/{id}     查看任务状态
-- POST /tasks/{id}/feedback  提交人工反馈
-- GET  /tasks/{id}/result    获取最终交付包
-"""
+"""FastAPI task routes with async queue and checkpoint-aware resume."""
 
 from __future__ import annotations
 
-import json
+import time
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
-from langgraph.types import Command
 from pydantic import BaseModel, Field
 
 from app.core.logger import logger
+from app.core.observability import extract_metrics, merge_task_metric
+from app.core.task_queue import enqueue_resume, enqueue_start, make_config
 from app.graph.builder import get_graph
+from app.graph.checkpoints import has_checkpoint
 from app.storage import repo_task
-from app.storage.db import init_db
 from app.tools.export_tool import export_deliverable
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
-# ── 请求/响应模型 ──────────────────────────────────────────
-
 
 class CreateTaskRequest(BaseModel):
-    user_input: str = Field(..., min_length=1, description="用户原始需求")
+    user_input: str = Field(..., min_length=1, description="User requirement")
 
 
 class CreateTaskResponse(BaseModel):
     task_id: str
     status: str
     message: str
+    task_submit_latency_ms: float | None = None
 
 
 class FeedbackRequest(BaseModel):
-    feedback: str = Field("", description="反馈内容")
-    approved: bool | None = Field(None, description="审批结果（仅审批节点）")
+    feedback: str = Field("", description="Human feedback")
+    approved: bool | None = Field(None, description="Approval decision")
 
 
 class TaskStatusResponse(BaseModel):
@@ -47,105 +40,88 @@ class TaskStatusResponse(BaseModel):
     status: str
     current_node: str
     reflow_count: int
-    interrupt_info: dict | None = None
+    interrupt_info: dict | list | str | None = None
     clarified_requirement: dict | None = None
     user_input: str = ""
     review_result: dict | None = None
     prd_doc: dict | None = None
     technical_design: dict | None = None
-
-
-# ── 存储运行中任务的 thread 配置 ──────────────────────────
-_task_configs: dict[str, dict] = {}
-
-
-@router.on_event("startup")
-async def startup():
-    await init_db()
+    metrics: dict | None = None
 
 
 @router.get("")
 async def list_tasks_endpoint(limit: int = 50, offset: int = 0):
-    """列出历史任务。"""
-    tasks = await repo_task.list_tasks(limit=limit, offset=offset)
-    return tasks
+    return await repo_task.list_tasks(limit=limit, offset=offset)
 
 
 @router.post("", response_model=CreateTaskResponse)
 async def create_task(req: CreateTaskRequest):
-    """创建新任务并启动工作流。"""
+    """Create a task quickly and run the graph in the background."""
+    started = time.perf_counter()
     task_id = await repo_task.create_task(req.user_input)
-    logger.info(f"创建任务: {task_id}")
-
-    graph = get_graph()
-    config = {"configurable": {"thread_id": task_id}}
-    _task_configs[task_id] = config
-
     initial_state = {
         "user_input": req.user_input,
         "task_id": task_id,
         "max_reflow_count": 2,
+        "metadata": {
+            "task_id": task_id,
+            "metrics": {
+                "api_timeout": False,
+                "background_task_success": None,
+            },
+        },
     }
-
-    try:
-        result = graph.invoke(initial_state, config=config)
-    except Exception as e:
-        logger.error(f"工作流启动异常: {e}", extra={"task_id": task_id})
-        await repo_task.update_task(task_id, status="error")
-        raise HTTPException(status_code=500, detail=str(e))
-
-    # 检查是否有 interrupt（人工交互点）
-    interrupt_info = _extract_interrupt(result)
-    status = "waiting_human" if interrupt_info else "completed"
-
-    state_snapshot = _safe_serialize(result)
+    initial_state = merge_task_metric(
+        initial_state,
+        api_timeout=False,
+    )
     await repo_task.update_task(
         task_id,
-        status=status,
-        current_node=result.get("current_node", ""),
-        state_snapshot=state_snapshot,
-        reflow_count=result.get("reflow_count", 0),
+        status="queued",
+        current_node="queued",
+        state_snapshot=initial_state,
     )
-
-    if status == "completed":
-        await repo_task.update_task(task_id, result=state_snapshot)
-
+    await enqueue_start(task_id, initial_state)
+    submit_latency_ms = round((time.perf_counter() - started) * 1000, 3)
+    initial_state = merge_task_metric(
+        initial_state,
+        task_submit_latency_ms=submit_latency_ms,
+    )
+    await repo_task.update_task(task_id, state_snapshot=initial_state)
+    logger.info("Task queued", extra={"task_id": task_id, "latency_ms": submit_latency_ms})
     return CreateTaskResponse(
         task_id=task_id,
-        status=status,
-        message="任务已创建" + ("，等待人工操作" if interrupt_info else "，已完成"),
+        status="queued",
+        message="Task created and queued for background execution.",
+        task_submit_latency_ms=submit_latency_ms,
     )
 
 
 @router.get("/{task_id}", response_model=TaskStatusResponse)
 async def get_task_status(task_id: str):
-    """查看任务当前状态。"""
     task = await repo_task.get_task(task_id)
     if task is None:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task not found")
 
-    # 检查 graph 中是否有 pending interrupt
-    interrupt_info = None
-    config = _task_configs.get(task_id)
-    if config:
-        try:
-            graph = get_graph()
-            graph_state = graph.get_state(config)
-            if hasattr(graph_state, "tasks") and graph_state.tasks:
-                interrupt_info = {"pending_interrupts": len(graph_state.tasks)}
-            # LangGraph 1.0: 通过 __interrupt__ 获取中断信息
-            values = graph_state.values if hasattr(graph_state, "values") else {}
-            if "__interrupt__" in (values if isinstance(values, dict) else {}):
-                interrupt_info = values["__interrupt__"]
-        except Exception:
-            pass
-
-    # 从 state_snapshot 中获取各类数据
     state_snapshot = task.get("state_snapshot") or {}
-    clarified_req = state_snapshot.get("clarified_requirement")
-    review_result = state_snapshot.get("review_result")
-    prd_doc = state_snapshot.get("prd_doc")
-    technical_design = state_snapshot.get("technical_design")
+    interrupt_info = state_snapshot.get("interrupt_info")
+    checkpoint_seen = False
+    try:
+        graph_state = get_graph().get_state(make_config(task_id))
+        checkpoint_seen = _has_materialized_graph_state(graph_state) or has_checkpoint(task_id)
+        values = graph_state.values if hasattr(graph_state, "values") else {}
+        if isinstance(values, dict) and values.get("__interrupt__"):
+            interrupt_info = values["__interrupt__"]
+    except Exception as exc:
+        logger.warning(f"Could not read graph checkpoint for task {task_id}: {exc}")
+
+    if task["status"] in {"waiting_human", "running", "queued"}:
+        state_snapshot = merge_task_metric(
+            state_snapshot,
+            checkpoint_recovered=checkpoint_seen,
+            state_persistence_coverage=1.0 if state_snapshot else 0.0,
+        )
+        await repo_task.update_task(task_id, state_snapshot=state_snapshot)
 
     return TaskStatusResponse(
         task_id=task["task_id"],
@@ -153,87 +129,80 @@ async def get_task_status(task_id: str):
         current_node=task["current_node"],
         reflow_count=task["reflow_count"],
         interrupt_info=interrupt_info,
-        clarified_requirement=clarified_req,
+        clarified_requirement=state_snapshot.get("clarified_requirement"),
         user_input=task.get("user_input", ""),
-        review_result=review_result,
-        prd_doc=prd_doc,
-        technical_design=technical_design,
+        review_result=state_snapshot.get("review_result"),
+        prd_doc=state_snapshot.get("prd_doc"),
+        technical_design=state_snapshot.get("technical_design"),
+        metrics=extract_metrics(state_snapshot),
     )
+
+
+def _has_materialized_graph_state(graph_state: Any) -> bool:
+    if graph_state is None:
+        return False
+    values = getattr(graph_state, "values", None)
+    tasks = getattr(graph_state, "tasks", None)
+    next_nodes = getattr(graph_state, "next", None)
+    created_at = getattr(graph_state, "created_at", None)
+    return bool(created_at or values or tasks or next_nodes)
 
 
 @router.post("/{task_id}/feedback")
 async def submit_feedback(task_id: str, req: FeedbackRequest):
-    """提交人工反馈（澄清或审批）。"""
     task = await repo_task.get_task(task_id)
     if task is None:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task not found")
+    if task["status"] != "waiting_human":
+        raise HTTPException(status_code=400, detail="Task is not waiting for human feedback")
+    if not has_checkpoint(task_id):
+        raise HTTPException(status_code=409, detail="Graph checkpoint is missing for this task")
 
-    config = _task_configs.get(task_id)
-    if config is None:
-        raise HTTPException(status_code=400, detail="任务未在运行中或已过期")
-
-    # 保存反馈记录
     await repo_task.save_feedback(
         task_id,
         content=req.feedback,
         node=task["current_node"],
         feedback_type="approval" if req.approved is not None else "clarification",
     )
-
-    graph = get_graph()
-
-    # 构造 resume 数据
-    if req.approved is not None:
-        resume_data = {"approved": req.approved, "feedback": req.feedback}
-    else:
-        resume_data = req.feedback
-
-    try:
-        # LangGraph 1.0: 使用 Command(resume=...) 恢复执行
-        result = graph.invoke(Command(resume=resume_data), config=config)
-    except Exception as e:
-        logger.error(f"恢复工作流异常: {e}", extra={"task_id": task_id})
-        raise HTTPException(status_code=500, detail=str(e))
-
-    interrupt_info = _extract_interrupt(result)
-    status = "waiting_human" if interrupt_info else "completed"
-
-    state_snapshot = _safe_serialize(result)
+    resume_data: Any = (
+        {"approved": req.approved, "feedback": req.feedback}
+        if req.approved is not None
+        else req.feedback
+    )
+    state_snapshot = merge_task_metric(
+        task.get("state_snapshot") or {},
+        resume_requested=True,
+        resume_success=None,
+    )
     await repo_task.update_task(
         task_id,
-        status=status,
-        current_node=result.get("current_node", ""),
+        status="queued",
+        current_node="queued",
         state_snapshot=state_snapshot,
-        reflow_count=result.get("reflow_count", 0),
     )
-
-    if status == "completed":
-        await repo_task.update_task(task_id, result=state_snapshot)
-
+    await enqueue_resume(task_id, resume_data)
     return {
         "task_id": task_id,
-        "status": status,
-        "current_node": result.get("current_node", ""),
-        "message": "已恢复执行" + ("，等待下一步人工操作" if interrupt_info else "，已完成"),
+        "status": "queued",
+        "current_node": "queued",
+        "message": "Feedback accepted and queued for background resume.",
     }
 
 
 @router.get("/{task_id}/result")
 async def get_task_result(task_id: str):
-    """获取最终交付包。"""
     task = await repo_task.get_task(task_id)
     if task is None:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail="Task not found")
 
     result_data = task.get("result", {})
     if not result_data or task["status"] != "completed":
-        raise HTTPException(status_code=400, detail="任务尚未完成")
+        raise HTTPException(status_code=400, detail="Task is not completed")
 
-    # 导出文件
     try:
         exported = export_deliverable(result_data, task_id)
-    except Exception as e:
-        logger.error(f"导出失败: {e}", extra={"task_id": task_id})
+    except Exception as exc:
+        logger.error(f"Export failed: {exc}", extra={"task_id": task_id})
         exported = {}
 
     return {
@@ -241,29 +210,3 @@ async def get_task_result(task_id: str):
         "deliverable": result_data,
         "exported_files": exported,
     }
-
-
-# ── 辅助函数 ──────────────────────────────────────────────
-
-
-def _extract_interrupt(result: Any) -> dict | None:
-    """从 graph invoke 结果中提取 interrupt 信息。"""
-    if isinstance(result, dict) and "__interrupt__" in result:
-        return result["__interrupt__"]
-    return None
-
-
-def _safe_serialize(data: Any) -> dict:
-    """安全序列化状态为可 JSON 存储的 dict。"""
-    if isinstance(data, dict):
-        clean = {}
-        for k, v in data.items():
-            if k.startswith("__"):
-                continue
-            try:
-                json.dumps(v, ensure_ascii=False)
-                clean[k] = v
-            except (TypeError, ValueError):
-                clean[k] = str(v)
-        return clean
-    return {}

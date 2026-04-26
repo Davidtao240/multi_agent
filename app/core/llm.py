@@ -12,6 +12,16 @@ from langchain_openai import ChatOpenAI
 from app.core.config import get_settings
 
 
+def _dashscope_extra_body() -> dict | None:
+    settings = get_settings()
+    base_url = settings.openai_api_base.lower()
+    model_name = settings.openai_model_name.lower()
+    thinking_model_prefixes = ("qwen3", "glm-5")
+    if "dashscope" in base_url and model_name.startswith(thinking_model_prefixes):
+        return {"enable_thinking": False}
+    return None
+
+
 @lru_cache()
 def get_llm(temperature: float = 0.3) -> ChatOpenAI:
     """获取默认 LLM 实例。"""
@@ -21,7 +31,9 @@ def get_llm(temperature: float = 0.3) -> ChatOpenAI:
         api_key=settings.openai_api_key,
         base_url=settings.openai_api_base,
         temperature=temperature,
+        timeout=settings.openai_timeout_seconds,
         max_retries=2,
+        extra_body=_dashscope_extra_body(),
     )
 
 
@@ -33,15 +45,19 @@ def get_creative_llm() -> ChatOpenAI:
         api_key=settings.openai_api_key,
         base_url=settings.openai_api_base,
         temperature=0.7,
+        timeout=settings.openai_timeout_seconds,
         max_retries=2,
+        extra_body=_dashscope_extra_body(),
     )
 
 
-def get_structured_llm(schema, *, temperature: float = 0.3, method: str = "json_schema"):
+def get_structured_llm(schema, *, temperature: float = 0.3, method: str | None = None):
     """获取带有结构化输出的 LLM 实例。
 
     使用 with_structured_output 将 LLM 绑定到 Pydantic Schema，
     返回值将直接是 Pydantic 模型实例。
     """
     llm = get_llm(temperature)
-    return llm.with_structured_output(schema, method=method)
+    settings = get_settings()
+    structured_method = method or settings.structured_output_method
+    return llm.with_structured_output(schema, method=structured_method)

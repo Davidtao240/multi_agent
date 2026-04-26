@@ -20,6 +20,7 @@ class DBTable(BaseModel):
     description: str = Field(..., description="表描述")
     columns: list[dict] = Field(default_factory=list, description="列定义列表, 每项包含 name/type/nullable/description")
     indexes: list[str] = Field(default_factory=list, description="索引描述")
+    related_features: list[str] = Field(default_factory=list, description="覆盖的 PRD 功能模块名称")
 
 
 class DBSchema(BaseModel):
@@ -39,6 +40,7 @@ class APIEndpoint(BaseModel):
     request_body: str = Field("", description="请求体描述")
     response_body: str = Field("", description="响应体描述")
     auth_required: bool = Field(True, description="是否需要认证")
+    related_features: list[str] = Field(default_factory=list, description="覆盖的 PRD 功能模块名称")
 
 
 class TechRisk(BaseModel):

@@ -1,26 +1,56 @@
-"""记忆存储仓库 —— V1 占位实现。
-
-V1 暂不引入 Chroma 向量检索，仅提供接口预留。
-后续版本可接入 Case Memory、Error Memory 等。
-"""
+"""Repository memory API backed by local ChromaDB with graceful fallback."""
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.core.logger import logger
+from app.storage.memory_chroma import get_memory_store
 
 
-async def search_memory(query: str, top_k: int = 3) -> list[dict]:
-    """搜索历史记忆（V1 占位）。
+def search_memory_sync(
+    query: str,
+    top_k: int = 3,
+    memory_types: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Search local memory and return content, metadata, score, and source."""
+    try:
+        results = get_memory_store().search(
+            query=query,
+            top_k=top_k,
+            memory_types=memory_types,
+        )
+        logger.info(f"Memory search completed: hits={len(results)} query={query[:80]}")
+        return results
+    except Exception as exc:  # pragma: no cover - safety net for runtime fallback
+        logger.warning(f"Memory search failed, continuing without memory: {exc}")
+        return []
 
-    后续可接入 Chroma 向量检索。
 
-    Returns:
-        命中的记忆列表，每项包含 content / score / source。
-    """
-    logger.info(f"Memory search 被调用（V1 占位）: query={query}")
-    return []
+async def search_memory(
+    query: str,
+    top_k: int = 3,
+    memory_types: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Async wrapper for memory search."""
+    return search_memory_sync(query=query, top_k=top_k, memory_types=memory_types)
 
 
-async def save_memory(content: str, metadata: dict | None = None) -> None:
-    """保存记忆条目（V1 占位）。"""
-    logger.info(f"Memory save 被调用（V1 占位）: content={content[:50]}")
+def save_memory_sync(
+    content: str,
+    metadata: dict[str, Any] | None = None,
+    memory_id: str | None = None,
+) -> None:
+    """Save a memory item to ChromaDB when available."""
+    if not content.strip():
+        return
+    try:
+        get_memory_store().save(content=content, metadata=metadata, memory_id=memory_id)
+        logger.info(f"Memory save completed: content={content[:80]}")
+    except Exception as exc:  # pragma: no cover
+        logger.warning(f"Memory save failed, continuing without persistence: {exc}")
+
+
+async def save_memory(content: str, metadata: dict[str, Any] | None = None) -> None:
+    """Async wrapper for memory save."""
+    save_memory_sync(content=content, metadata=metadata)

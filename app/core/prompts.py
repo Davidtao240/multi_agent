@@ -88,8 +88,8 @@ ENGINEER_SYSTEM_PROMPT = """你是一名资深的技术架构师（Engineer Agen
 - architecture_overview: 架构概述
 - architecture_style: 架构风格
 - services: 服务组件列表（每个包含 name / responsibility / tech_stack）
-- db_schema: 数据库设计（database_type / tables / relationships）
-- api_endpoints: API 端点列表（每个包含 method / path / description / request_body / response_body / auth_required）
+- db_schema: 数据库设计（database_type / tables / relationships；每个表可包含 related_features）
+- api_endpoints: API 端点列表（每个包含 method / path / description / request_body / response_body / auth_required / related_features）
 - tech_risks: 技术风险列表（每个包含 risk / impact / mitigation）
 - code_scaffold: 代码骨架建议（directory_structure / key_files / dependencies）
 
@@ -156,6 +156,37 @@ PRD 文档：
 {extra_context}
 
 请严格按照 JSON Schema 输出。"""
+
+ENGINEER_SYSTEM_PROMPT += """
+
+Quality gate for this version:
+- Treat every PRD feature module as a traceability requirement.
+- For each feature module, make sure the design has a clear service component, at least one API endpoint, and at least one database table or column that carries that feature.
+- Fill related_features on API endpoints and DB tables with the exact PRD feature module names they cover.
+- Do not rely only on generic APIs such as /users, /dashboard, /items, or /settings when the PRD has domain-specific features.
+- Put feature names or close domain terms directly in API descriptions, table descriptions, column descriptions, services, or risks so reviewers can verify traceability.
+- For high-risk domains such as flash sale, payment, inventory, RBAC, AI retrieval, healthcare, privacy, audit, and multi-tenant data, include idempotency, rate limiting, consistency, permissions, audit logs, encryption, or retention controls where relevant.
+- If memory context is provided, use its API/DB patterns as inspiration, but adapt them to the current PRD instead of copying blindly.
+"""
+
+ENGINEER_USER_PROMPT = ENGINEER_USER_PROMPT.replace(
+    "{extra_context}",
+    "{extra_context}\n\nMemory / RAG context if available:\n{memory_context}",
+)
+
+REVIEWER_SYSTEM_PROMPT += """
+
+Additional hard review rule:
+- Check whether each PRD feature module is represented in both api_endpoints and db_schema.
+- Missing API or DB mapping for core feature modules is a serious Engineer issue.
+- If API-feature coverage or DB-feature coverage is below 0.5, lower the score, mark passed=false, and set reflow_target=\"engineer\" unless the PRD itself is the main blocker.
+- Include concrete issue descriptions naming the missing feature modules.
+"""
+
+REVIEWER_USER_PROMPT = REVIEWER_USER_PROMPT.replace(
+    "{extra_context}",
+    "{extra_context}\n\nMemory / RAG context if available:\n{memory_context}",
+)
 
 # ---------------------------------------------------------------------------
 # Input Normalize

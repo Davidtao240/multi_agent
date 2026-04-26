@@ -91,3 +91,32 @@ async def list_tasks(limit: int = 50, offset: int = 0) -> list[dict]:
             }
             for r in records
         ]
+
+
+async def list_tasks_by_status(statuses: list[str], limit: int = 200) -> list[dict]:
+    """List tasks whose status is in the provided set."""
+    if not statuses:
+        return []
+    async with await get_db_session() as session:
+        stmt = (
+            select(TaskRecord)
+            .where(TaskRecord.status.in_(statuses))
+            .order_by(TaskRecord.updated_at.asc())
+            .limit(limit)
+        )
+        result = await session.execute(stmt)
+        records = result.scalars().all()
+        return [
+            {
+                "task_id": r.task_id,
+                "user_input": r.user_input,
+                "status": r.status,
+                "current_node": r.current_node,
+                "state_snapshot": json.loads(r.state_snapshot or "{}"),
+                "result": json.loads(r.result or "{}"),
+                "reflow_count": r.reflow_count,
+                "created_at": str(r.created_at),
+                "updated_at": str(r.updated_at),
+            }
+            for r in records
+        ]

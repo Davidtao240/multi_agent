@@ -1,0 +1,162 @@
+[
+  {
+    "id": "case_001",
+    "name": "在线教育平台",
+    "domain": "education",
+    "difficulty": "medium",
+    "user_input": "我想开发一个在线教育平台，支持视频课程、直播教学、作业提交和成绩管理。",
+    "clarification_answer": "目标用户是 K12 学生、教师和机构管理员，需要支持付费课程、课程评价、直播回放和基础数据看板。"
+  },
+  {
+    "id": "case_002",
+    "name": "企业知识库",
+    "domain": "enterprise_ai",
+    "difficulty": "medium",
+    "user_input": "做一个企业内部知识库，员工可以上传文档并问答。",
+    "clarification_answer": "需要支持 PDF、Word、Markdown 文档，按部门做权限隔离，回答必须引用来源并记录问答日志。"
+  },
+  {
+    "id": "case_003",
+    "name": "电商秒杀系统",
+    "domain": "ecommerce",
+    "difficulty": "hard",
+    "user_input": "我要做一个电商秒杀活动系统，支持限时抢购、库存扣减和订单支付。",
+    "clarification_answer": "预计峰值每秒 5000 次请求，需要防超卖、防刷、支付超时释放库存，并支持运营配置活动。"
+  },
+  {
+    "id": "case_004",
+    "name": "医疗预约平台",
+    "domain": "healthcare",
+    "difficulty": "medium",
+    "user_input": "开发一个医院预约挂号平台，患者可以预约医生、查看排班和取消预约。",
+    "clarification_answer": "需要支持多院区、多科室、医生排班、实名信息、短信提醒和预约取消规则。"
+  },
+  {
+    "id": "case_005",
+    "name": "餐饮扫码点餐",
+    "domain": "restaurant",
+    "difficulty": "easy",
+    "user_input": "做一个餐厅扫码点餐系统，顾客扫码后可以点菜、加菜和支付。",
+    "clarification_answer": "需要支持桌台二维码、菜品上下架、套餐、后厨打印、订单状态流转和微信支付。"
+  },
+  {
+    "id": "case_006",
+    "name": "智能客服系统",
+    "domain": "customer_service",
+    "difficulty": "medium",
+    "user_input": "我们想做智能客服，能回答常见问题，也能转人工。",
+    "clarification_answer": "需要接入企业知识库，支持多渠道会话、意图识别、人工坐席分配、满意度评价和会话质检。"
+  },
+  {
+    "id": "case_007",
+    "name": "项目管理工具",
+    "domain": "collaboration",
+    "difficulty": "medium",
+    "user_input": "做一个项目管理工具，团队可以创建任务、分配成员和跟踪进度。",
+    "clarification_answer": "需要支持项目空间、任务看板、评论附件、截止时间提醒、权限角色和统计报表。"
+  },
+  {
+    "id": "case_008",
+    "name": "在线考试系统",
+    "domain": "education",
+    "difficulty": "hard",
+    "user_input": "开发在线考试系统，学生在线答题，老师能出卷和阅卷。",
+    "clarification_answer": "需要题库、组卷、限时考试、防作弊、自动阅卷、主观题人工阅卷和成绩分析。"
+  },
+  {
+    "id": "case_009",
+    "name": "健身会员管理",
+    "domain": "fitness",
+    "difficulty": "medium",
+    "user_input": "做一个健身房会员管理系统，管理会员、课程和教练。",
+    "clarification_answer": "需要支持会员卡、课程预约、私教课消课、教练排班、到店签到和续费提醒。"
+  },
+  {
+    "id": "case_010",
+    "name": "物流订单跟踪",
+    "domain": "logistics",
+    "difficulty": "medium",
+    "user_input": "做一个物流系统，用户能查看包裹运输状态，管理员能管理订单。",
+    "clarification_answer": "需要支持运单录入、轨迹节点、异常件处理、短信通知、司机端更新和后台查询统计。"
+  },
+  {
+    "id": "case_011",
+    "name": "招聘管理系统",
+    "domain": "hr",
+    "difficulty": "medium",
+    "user_input": "开发招聘管理系统，HR 可以发布职位、筛选简历和安排面试。",
+    "clarification_answer": "需要支持职位发布、候选人阶段流转、面试日程、面试评价、Offer 审批和数据看板。"
+  },
+  {
+    "id": "case_012",
+    "name": "财务报销系统",
+    "domain": "finance",
+    "difficulty": "medium",
+    "user_input": "做一个公司内部报销系统，员工提交报销，领导审批。",
+    "clarification_answer": "需要支持费用类型、发票附件、审批流、预算校验、财务复核和导出报表。"
+  },
+  {
+    "id": "case_013",
+    "name": "社区团购平台",
+    "domain": "ecommerce",
+    "difficulty": "hard",
+    "user_input": "我要做社区团购，团长发布商品，用户下单后统一配送。",
+    "clarification_answer": "需要支持团长管理、商品批次、预售订单、库存、分佣、配送核销和售后退款。"
+  },
+  {
+    "id": "case_014",
+    "name": "IoT 设备监控",
+    "domain": "iot",
+    "difficulty": "hard",
+    "user_input": "做一个设备监控平台，可以查看设备状态、报警和历史数据。",
+    "clarification_answer": "需要接入 MQTT 设备数据，支持实时状态、告警规则、时序数据查询、设备分组和运维工单。"
+  },
+  {
+    "id": "case_015",
+    "name": "内容审核平台",
+    "domain": "content_safety",
+    "difficulty": "medium",
+    "user_input": "开发内容审核平台，审核用户发布的文本、图片和视频。",
+    "clarification_answer": "需要支持机器审核、人工复核、风险标签、申诉处理、审核队列和命中规则统计。"
+  },
+  {
+    "id": "case_016",
+    "name": "活动报名系统",
+    "domain": "event",
+    "difficulty": "easy",
+    "user_input": "做一个活动报名系统，用户可以报名活动，管理员能查看名单。",
+    "clarification_answer": "需要支持活动发布、报名表单、名额限制、签到二维码、报名审核和名单导出。"
+  },
+  {
+    "id": "case_017",
+    "name": "SaaS 权限管理",
+    "domain": "saas",
+    "difficulty": "hard",
+    "user_input": "做一个 SaaS 系统的权限管理模块，支持不同企业和不同角色。",
+    "clarification_answer": "需要支持多租户、组织架构、RBAC、数据权限、审计日志、邀请成员和套餐限制。"
+  },
+  {
+    "id": "case_018",
+    "name": "数据可视化看板",
+    "domain": "analytics",
+    "difficulty": "medium",
+    "user_input": "开发一个数据看板，展示销售、用户和订单指标。",
+    "clarification_answer": "需要支持多数据源接入、指标配置、图表筛选、权限控制、定时刷新和导出图片。"
+  },
+  {
+    "id": "case_019",
+    "name": "在线问诊系统",
+    "domain": "healthcare",
+    "difficulty": "hard",
+    "user_input": "做一个在线问诊平台，患者可以和医生图文咨询。",
+    "clarification_answer": "需要支持医生认证、患者档案、图文咨询、处方建议、支付、消息通知和隐私合规。"
+  },
+  {
+    "id": "case_020",
+    "name": "AI 简历筛选",
+    "domain": "hr_ai",
+    "difficulty": "medium",
+    "user_input": "做一个 AI 简历筛选工具，帮 HR 快速匹配岗位和候选人。",
+    "clarification_answer": "需要支持简历解析、岗位 JD 解析、匹配评分、筛选理由、人工反馈和候选人标签管理。"
+  }
+]

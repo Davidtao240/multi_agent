@@ -1,0 +1,10 @@
+.git
+.idea
+.pytest_cache
+.qoder
+__pycache__
+*.pyc
+.env
+data
+output
+eval/reports

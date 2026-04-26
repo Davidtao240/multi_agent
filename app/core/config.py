@@ -28,6 +28,12 @@ class Settings(BaseModel):
     openai_model_name: str = Field(
         default_factory=lambda: os.getenv("OPENAI_MODEL_NAME", "qwen-max")
     )
+    openai_timeout_seconds: float = Field(
+        default_factory=lambda: float(os.getenv("OPENAI_TIMEOUT_SECONDS", "180"))
+    )
+    structured_output_method: str = Field(
+        default_factory=lambda: os.getenv("STRUCTURED_OUTPUT_METHOD", "function_calling")
+    )
 
     # LangSmith
     langchain_tracing_v2: bool = Field(
@@ -52,10 +58,33 @@ class Settings(BaseModel):
         default_factory=lambda: int(os.getenv("MAX_REFLOW_COUNT", "2"))
     )
 
+    # Memory / RAG
+    memory_enabled: bool = Field(
+        default_factory=lambda: os.getenv("MEMORY_ENABLED", "false").lower() == "true"
+    )
+    memory_top_k: int = Field(
+        default_factory=lambda: int(os.getenv("MEMORY_TOP_K", "3"))
+    )
+    memory_context_max_chars: int = Field(
+        default_factory=lambda: int(os.getenv("MEMORY_CONTEXT_MAX_CHARS", "1800"))
+    )
+    memory_item_max_chars: int = Field(
+        default_factory=lambda: int(os.getenv("MEMORY_ITEM_MAX_CHARS", "900"))
+    )
+    memory_embedding_dimensions: int = Field(
+        default_factory=lambda: int(os.getenv("MEMORY_EMBEDDING_DIMENSIONS", "384"))
+    )
+
     # Paths
     data_dir: Path = Field(default=BASE_DIR / "data")
     templates_dir: Path = Field(default=BASE_DIR / "app" / "tools" / "templates")
     output_dir: Path = Field(default=BASE_DIR / "output")
+    memory_persist_dir: Path = Field(
+        default_factory=lambda: Path(os.getenv("MEMORY_PERSIST_DIR", BASE_DIR / "data" / "chroma"))
+    )
+    checkpoint_dir: Path = Field(
+        default_factory=lambda: Path(os.getenv("CHECKPOINT_DIR", BASE_DIR / "data" / "checkpoints"))
+    )
 
 
 @lru_cache()

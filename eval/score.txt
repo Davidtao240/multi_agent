@@ -1,0 +1,328 @@
+简历 STAR 核心指标 / Resume STAR Core Metrics
+
+avg_api_feature_coverage_rate
+API-功能覆盖率
+简历口径：API-功能覆盖率：X -> Y
+
+avg_db_feature_coverage_rate
+DB-功能覆盖率 / 数据库-功能覆盖率
+简历口径：DB-功能覆盖率：X -> Y
+
+avg_prd_tech_coverage_rate
+PRD-技术设计覆盖率
+简历口径：PRD-技术设计覆盖率：X -> Y
+
+avg_reflow_count
+平均回流次数
+简历口径：平均回流次数：X -> Y
+
+task_submit_latency_ms
+任务提交接口响应时间
+简历口径：任务提交接口响应时间：X -> Y
+
+checkpoint_recovery_rate
+服务重启后任务恢复成功率 / Checkpoint 恢复成功率
+简历口径：服务重启后任务恢复成功率：0% -> X%
+
+api_timeout_rate
+接口超时率
+简历口径：接口超时率：X% -> Y%
+
+
+质量评估核心指标 / Quality Evaluation Core Metrics
+
+schema_valid_rate
+结构化输出合法率
+
+success_rate / error_rate
+运行成功率 / 错误率
+
+avg_nfr_coverage_score
+非功能需求覆盖分数
+
+avg_risk_mitigation_score
+风险缓解完整度
+
+
+
+Agent Evaluation Metrics / Agent 质量评估指标中英文对照
+
+一、运行与可靠性指标 / Run and Reliability Metrics
+
+case_count
+中文：评估用例总数
+含义：本次 benchmark 一共执行了多少条需求 case。
+
+success_count
+中文：成功用例数
+含义：本次 benchmark 中成功跑完 Agent 流程的 case 数量。
+
+success_rate
+中文：成功率
+含义：成功用例数 / 评估用例总数，用于衡量整体运行稳定性。
+
+error_rate
+中文：错误率
+含义：失败用例数 / 评估用例总数，用于衡量模型调用、流程执行或解析失败的比例。
+
+avg_duration_seconds
+中文：平均耗时（秒）
+含义：每条 case 从开始到结束的平均运行时间。
+
+clarification_rate
+中文：澄清触发率
+含义：Planner Agent 认为需求不清晰并触发澄清的比例。
+
+
+二、结构化输出与流程质量指标 / Structured Output and Workflow Quality Metrics
+
+schema_valid_rate
+中文：Schema 合法率 / 结构化输出合法率
+含义：需求、PRD、技术设计、评审结果等核心产物均通过 Pydantic Schema 校验的比例。
+
+review_pass_rate
+中文：评审通过率
+含义：Reviewer Agent 判定通过的 case 比例。
+
+avg_review_score
+中文：平均评审分数
+含义：Reviewer Agent 输出的 overall_score 平均值，通常为 0 到 10 分。
+
+avg_reflow_count
+中文：平均回流次数
+含义：每条 case 平均触发 Solution / Engineer 重新生成的次数。
+
+avg_review_issue_count
+中文：平均评审问题数
+含义：Reviewer Agent 每条 case 平均发现的问题数量。
+
+critical_issue_rate
+中文：严重问题率
+含义：出现 critical 严重问题的比例。
+
+
+三、PRD 与技术设计完整性指标 / PRD and Technical Design Completeness Metrics
+
+avg_prd_completeness_score
+中文：平均 PRD 完整性分数
+含义：PRD 是否包含产品名称、定位、用户故事、功能模块、用户流程、非功能需求、成功指标、范围排除等内容。
+
+avg_tech_design_completeness_score
+中文：平均技术设计完整性分数
+含义：技术设计是否包含架构概述、架构风格、服务组件、数据库表、API、技术风险、代码骨架、依赖等内容。
+
+
+四、PRD 与技术方案一致性 / 覆盖率指标 / PRD-Technical Alignment and Coverage Metrics
+
+avg_prd_tech_coverage_rate
+中文：平均 PRD-技术设计覆盖率
+含义：技术设计整体是否覆盖 PRD 中定义的功能模块。
+
+avg_api_feature_coverage_rate
+中文：平均 API-功能覆盖率
+含义：PRD 中的功能模块是否能在 API 端点设计中找到对应体现。
+
+avg_db_feature_coverage_rate
+中文：平均数据库-功能覆盖率
+含义：PRD 中的功能模块是否能在数据库 Schema 中找到对应体现。
+
+avg_nfr_coverage_score
+中文：平均非功能需求覆盖分数
+含义：方案是否覆盖性能、安全、可用性、扩展性、可观测性等非功能维度。
+
+avg_risk_mitigation_score
+中文：平均风险缓解完整度
+含义：技术风险是否包含明确的 mitigation / 缓解措施。
+
+
+五、产物丰富度指标 / Artifact Richness Metrics
+
+avg_feature_count
+中文：平均功能模块数
+含义：PRD 中每条 case 平均生成的功能模块数量。
+
+avg_user_story_count
+中文：平均用户故事数
+含义：PRD 中每条 case 平均生成的用户故事数量。
+
+avg_api_count
+中文：平均 API 数量
+含义：技术设计中每条 case 平均生成的 API endpoint 数量。
+
+avg_db_table_count
+中文：平均数据库表数量
+含义：技术设计中每条 case 平均生成的数据库表数量。
+
+avg_risk_count
+中文：平均技术风险数量
+含义：技术设计中每条 case 平均识别出的技术风险数量。
+
+
+六、单个 Case 报告字段 / Per-case Report Fields
+
+Case
+中文：用例编号
+含义：benchmark case 的唯一编号，例如 case_001。
+
+Name
+中文：用例名称
+含义：需求场景名称，例如 在线教育平台、企业知识库。
+
+User Input
+中文：用户原始需求
+含义：输入给多 Agent 系统的原始自然语言需求。
+
+Status
+中文：执行状态
+含义：当前 case 是否成功执行，常见值为 success 或 error。
+
+Review
+中文：评审分数
+含义：Reviewer Agent 给出的 overall_score。
+
+Reflows
+中文：回流次数
+含义：当前 case 触发重新生成的次数。
+
+Duration
+中文：耗时
+含义：当前 case 的运行耗时，单位为秒。
+
+PRD
+中文：PRD 完整性
+含义：当前 case 的 PRD 完整性分数。
+
+Tech
+中文：技术设计完整性
+含义：当前 case 的技术设计完整性分数。
+
+PRD-Tech
+中文：PRD-技术设计覆盖率
+含义：当前 case 的技术设计整体对 PRD 功能模块的覆盖程度。
+
+API
+中文：API-功能覆盖率
+含义：当前 case 的 API 设计对 PRD 功能模块的覆盖程度。
+
+DB
+中文：数据库-功能覆盖率
+含义：当前 case 的数据库设计对 PRD 功能模块的覆盖程度。
+
+NFR
+中文：非功能需求覆盖分数
+含义：当前 case 是否覆盖性能、安全、可用性、扩展性、可观测性等维度。
+
+Risk
+中文：风险缓解完整度
+含义：当前 case 的技术风险是否包含明确缓解措施。
+
+Error
+中文：错误信息
+含义：如果 case 执行失败，这里记录失败原因。
+
+
+七、简历 STAR 核心指标 / Resume STAR Core Metrics
+
+avg_api_feature_coverage_rate
+中文：API-功能覆盖率
+简历口径：API-功能覆盖率：X -> Y
+含义：PRD 中的功能模块是否在 API 端点设计中被明确承接。适合衡量 Engineer Agent 的技术落地能力。
+
+avg_db_feature_coverage_rate
+中文：DB-功能覆盖率 / 数据库-功能覆盖率
+简历口径：DB-功能覆盖率：X -> Y
+含义：PRD 中的功能模块是否在数据库 Schema 中被明确承接。
+
+avg_prd_tech_coverage_rate
+中文：PRD-技术设计覆盖率
+简历口径：PRD-技术设计覆盖率：X -> Y
+含义：技术设计整体是否覆盖 PRD 中定义的功能模块。
+
+avg_reflow_count
+中文：平均回流次数
+简历口径：平均回流次数：X -> Y
+含义：每条 case 平均触发 Solution / Engineer 重新生成的次数。通常越低越好。
+
+task_submit_latency_ms
+中文：任务提交接口响应时间
+简历口径：任务提交接口响应时间：X -> Y
+含义：POST /tasks 从请求进入到返回 task_id 的耗时。用于衡量异步任务改造效果。
+
+checkpoint_recovery_rate
+中文：服务重启后任务恢复成功率 / Checkpoint 恢复成功率
+简历口径：服务重启后任务恢复成功率：0% -> X%
+含义：服务重启后，处于中断或运行中的 LangGraph 任务能否从持久化 checkpoint 恢复执行。
+
+api_timeout_rate
+中文：接口超时率
+简历口径：接口超时率：X% -> Y%
+含义：HTTP 请求因为同步阻塞或长时间 LLM 调用导致超时的比例。通常越低越好。
+
+
+八、Memory / RAG 指标 / Memory and RAG Metrics
+
+memory_hit_rate
+中文：Memory 命中率
+含义：每条 case 是否检索到了可用历史记忆。用于证明 ChromaDB Memory 不是只接入，而是真的被检索到。
+
+avg_memory_hits
+中文：平均 Memory 命中数量
+含义：每条 case 平均检索到多少条历史案例、评审问题或架构模式。
+
+memory_context_used_rate
+中文：Memory 上下文使用率
+含义：检索到的 Memory 是否被注入 Agent prompt 并参与生成。
+
+avg_retrieved_case_similarity
+中文：平均检索相似度
+含义：当前需求与检索到的历史案例之间的平均相似度。
+
+
+九、工程可靠性指标 / Engineering Reliability Metrics
+
+resume_success_rate
+中文：任务续跑成功率
+含义：人工澄清或审批后，任务能从中断点继续执行的比例。
+
+interrupted_task_recovery_rate
+中文：中断任务恢复率
+含义：处于 human_clarification / human_approval 的任务在服务重启后能继续处理的比例。
+
+state_persistence_coverage
+中文：状态持久化覆盖率
+含义：关键状态字段是否被持久化，例如 thread_id、current_node、interrupt、prd_doc、technical_design、review_result。
+
+
+十、异步任务与观测性指标 / Async Runtime and Observability Metrics
+
+background_task_success_rate
+中文：后台任务成功率
+含义：进入后台队列的任务最终成功完成的比例。
+
+concurrent_task_success_rate
+中文：并发任务成功率
+含义：多个任务同时提交时，最终成功完成的比例。
+
+avg_queue_wait_seconds
+中文：平均队列等待时间
+含义：任务进入后台队列后等待 worker 开始执行的平均时间。
+
+avg_node_latency_seconds
+中文：平均节点耗时
+含义：Planner、Solution、Engineer、Reviewer 等节点的平均执行时间。
+
+avg_llm_call_count
+中文：平均 LLM 调用次数
+含义：每条 case 平均触发多少次模型调用。
+
+avg_node_error_count
+中文：平均节点错误数
+含义：每条 case 平均出现多少次节点级错误。
+
+avg_schema_validation_failure_count
+中文：平均 Schema 校验失败次数
+含义：每条 case 平均出现多少次结构化输出校验失败。
+
+avg_token_usage_estimate
+中文：平均 Token 使用估算
+含义：每条 case 平均估算消耗的 token 数，用于后续成本和效率分析。

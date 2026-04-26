@@ -41,3 +41,6 @@ env/
 
 # 输出目录
 /output/
+/data/chroma/
+/data/chroma_clean/
+/data/checkpoints/

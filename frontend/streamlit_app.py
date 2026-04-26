@@ -7,13 +7,14 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 
 import httpx
 import streamlit as st
 
 # ── 配置 ──────────────────────────────────────────────────
-API_BASE = "http://127.0.0.1:8000"
+API_BASE = os.getenv("API_BASE", "http://127.0.0.1:8000")
 
 st.set_page_config(page_title="多智能体需求交付系统", page_icon="🤖", layout="wide")
 st.title("多智能体需求交付系统 V1")

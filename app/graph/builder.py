@@ -10,6 +10,8 @@ from __future__ import annotations
 from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.memory import MemorySaver
 
+from app.core.observability import trace_node
+from app.graph.checkpoints import get_checkpointer
 from app.graph.state import AgentState
 from app.graph.router import (
     route_after_planner,
@@ -37,14 +39,14 @@ def build_graph(checkpointer: MemorySaver | None = None):
     builder = StateGraph(AgentState)
 
     # ── 注册所有节点 ──────────────────────────────────────────
-    builder.add_node("input_normalize", input_normalize_node)
-    builder.add_node("planner", planner_node)
-    builder.add_node("human_clarification", human_clarification_node)
-    builder.add_node("solution", solution_node)
-    builder.add_node("engineer", engineer_node)
-    builder.add_node("reviewer", reviewer_node)
-    builder.add_node("human_approval", human_approval_node)
-    builder.add_node("package_output", package_output_node)
+    builder.add_node("input_normalize", trace_node("input_normalize")(input_normalize_node))
+    builder.add_node("planner", trace_node("planner")(planner_node))
+    builder.add_node("human_clarification", trace_node("human_clarification", llm_calls=0)(human_clarification_node))
+    builder.add_node("solution", trace_node("solution")(solution_node))
+    builder.add_node("engineer", trace_node("engineer")(engineer_node))
+    builder.add_node("reviewer", trace_node("reviewer")(reviewer_node))
+    builder.add_node("human_approval", trace_node("human_approval", llm_calls=0)(human_approval_node))
+    builder.add_node("package_output", trace_node("package_output", llm_calls=0)(package_output_node))
 
     # ── 固定边 ────────────────────────────────────────────────
     # START -> input_normalize -> planner
@@ -73,7 +75,7 @@ def build_graph(checkpointer: MemorySaver | None = None):
 
     # ── 编译 ──────────────────────────────────────────────────
     if checkpointer is None:
-        checkpointer = MemorySaver()
+        checkpointer = get_checkpointer()
 
     graph = builder.compile(checkpointer=checkpointer)
     return graph
@@ -89,3 +91,9 @@ def get_graph():
     if _default_graph is None:
         _default_graph = build_graph()
     return _default_graph
+
+
+def reset_graph_for_tests() -> None:
+    """Reset cached graph so tests can simulate process restart."""
+    global _default_graph
+    _default_graph = None
