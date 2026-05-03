@@ -28,6 +28,7 @@ def build_report(
         "model_name": model_name,
         "memory_enabled": memory_enabled,
         "fast_review": fast_review,
+        "prompt_version": summary.get("prompt_version", ""),
         "started_at": started_at,
         "finished_at": finished_at,
         "generated_at": beijing_isoformat(),
@@ -36,7 +37,7 @@ def build_report(
     }
 
 
-def write_reports(report: dict[str, Any], output_dir: Path) -> dict[str, str]:
+def write_reports(report: dict[str, Any], output_dir: Path, *, prompt_version: str = "") -> dict[str, str]:
     """Write JSON and Markdown report files."""
     output_dir.mkdir(parents=True, exist_ok=True)
     mode = _safe_file_stem(str(report.get("mode") or "run"))
@@ -44,7 +45,8 @@ def write_reports(report: dict[str, Any], output_dir: Path) -> dict[str, str]:
     case_count = int((report.get("summary") or {}).get("case_count") or 0)
     memory_flag = "memory" if report.get("memory_enabled") else "nomemory"
     timestamp = beijing_file_timestamp()
-    stem = f"{mode}_{run_name}_{case_count}cases_{memory_flag}_{timestamp}"
+    version_suffix = f"_{_safe_file_stem(prompt_version)}" if prompt_version else ""
+    stem = f"{mode}_{run_name}_{case_count}cases_{memory_flag}{version_suffix}_{timestamp}"
 
     json_path = output_dir / f"{stem}.json"
     md_path = output_dir / f"{stem}.md"
@@ -66,6 +68,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         "",
         f"- Mode: `{report.get('mode')}`",
         f"- Model: `{report.get('model_name')}`",
+        f"- Prompt Version: `{report.get('prompt_version') or 'v1'}`",
         f"- Memory Enabled: `{str(report.get('memory_enabled')).lower()}`",
         f"- Fast Review: `{str(report.get('fast_review', False)).lower()}`",
         f"- Started At: `{report.get('started_at')}`",
@@ -134,6 +137,8 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"| Clarification Rate | {_percent(summary.get('clarification_rate'))} |",
         f"| Avg Review Issue Count | {_decimal(summary.get('avg_review_issue_count'))} |",
         f"| Critical Issue Rate | {_percent(summary.get('critical_issue_rate'))} |",
+        f"| Avg Engineer ReAct Iterations | {_decimal(summary.get('avg_react_iterations_engineer'))} |",
+        f"| Reviewer ReAct Triggered Rate | {_percent(summary.get('react_reviewer_triggered_rate'))} |",
         f"| Avg Duration Seconds | {_decimal(summary.get('avg_duration_seconds'))} |",
         "",
         "### Artifact Richness",

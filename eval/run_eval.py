@@ -50,10 +50,11 @@ def main() -> int:
         cases = cases[: args.limit]
 
     settings = get_settings()
+    prompt_version = settings.prompt_version
     started_at = beijing_isoformat()
     case_results = []
 
-    print(f"Running {len(cases)} benchmark case(s) with model={settings.openai_model_name}")
+    print(f"Running {len(cases)} benchmark case(s) with model={settings.openai_model_name} prompt_version={prompt_version}")
     for index, case in enumerate(cases, start=1):
         print(f"[{index}/{len(cases)}] {case['id']} {case['name']}")
         case_results.append(
@@ -67,6 +68,7 @@ def main() -> int:
 
     finished_at = beijing_isoformat()
     summary = summarize_metrics(case_results)
+    summary["prompt_version"] = prompt_version
     report = build_report(
         run_name=args.run_name,
         mode=args.mode,
@@ -78,10 +80,14 @@ def main() -> int:
         started_at=started_at,
         finished_at=finished_at,
     )
-    paths = write_reports(report, args.output_dir)
+    paths = write_reports(report, args.output_dir, prompt_version=prompt_version)
     print("Report written:")
     print(f"  JSON: {paths['json']}")
     print(f"  Markdown: {paths['markdown']}")
+
+    if args.compare_baseline is not None:
+        check_regression(summary, args.compare_baseline)
+
     return 0
 
 
@@ -117,6 +123,13 @@ def parse_args() -> argparse.Namespace:
         "--fast-review",
         action="store_true",
         help="Use deterministic rule-based review in eval instead of the LLM Reviewer Agent.",
+    )
+    parser.add_argument(
+        "--compare-baseline",
+        type=Path,
+        default=None,
+        metavar="BASELINE_JSON",
+        help="Path to a baseline report JSON. Prints regression warnings if key metrics drop.",
     )
     return parser.parse_args()
 
@@ -554,6 +567,55 @@ def _merge_state_update(state: dict[str, Any], update: dict[str, Any]) -> None:
             state[key] = list(state.get(key) or []) + value
         else:
             state[key] = value
+
+
+def check_regression(
+    current_summary: dict[str, Any],
+    baseline_path: Path,
+    thresholds: dict[str, float] | None = None,
+) -> None:
+    """将当前报告与 baseline 对比，打印回归警告。
+
+    thresholds: 指标名 -> 允许下降的最大幅度（正数）。
+    默认检查 overall_score（-0.5）和 schema_valid_rate（-0.05）。
+    """
+    if not baseline_path.exists():
+        print(f"[regression] Baseline file not found: {baseline_path}")
+        return
+    try:
+        baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        print(f"[regression] Failed to load baseline: {exc}")
+        return
+
+    baseline_summary = baseline.get("summary") or baseline
+    default_thresholds: dict[str, float] = {
+        "avg_review_score": 0.5,
+        "schema_valid_rate": 0.05,
+        "review_pass_rate": 0.1,
+        "avg_api_feature_coverage_rate": 0.05,
+        "avg_db_feature_coverage_rate": 0.05,
+    }
+    active = {**default_thresholds, **(thresholds or {})}
+
+    regressions = []
+    for metric, max_drop in active.items():
+        current_val = current_summary.get(metric)
+        baseline_val = baseline_summary.get(metric)
+        if current_val is None or baseline_val is None:
+            continue
+        drop = float(baseline_val) - float(current_val)
+        if drop > max_drop:
+            regressions.append(
+                f"  {metric}: {baseline_val:.3f} -> {current_val:.3f} (drop={drop:.3f}, threshold={max_drop})"
+            )
+
+    if regressions:
+        print("\n[regression] WARNING: The following metrics regressed vs baseline:")
+        for line in regressions:
+            print(line)
+    else:
+        print("\n[regression] No regressions detected vs baseline.")
 
 
 def _reflow_target(state: dict[str, Any]) -> str:

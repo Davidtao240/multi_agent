@@ -57,6 +57,9 @@ class Settings(BaseModel):
     max_reflow_count: int = Field(
         default_factory=lambda: int(os.getenv("MAX_REFLOW_COUNT", "2"))
     )
+    prompt_version: str = Field(
+        default_factory=lambda: os.getenv("PROMPT_VERSION", "v1")
+    )
 
     # Memory / RAG
     memory_enabled: bool = Field(

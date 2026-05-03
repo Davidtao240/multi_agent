@@ -201,6 +201,10 @@ def calculate_case_metrics(state: dict[str, Any]) -> dict[str, Any]:
         "memory_hit_count": int(metadata.get("memory_hit_count") or len(memory_hits) or 0),
         "memory_context_used": bool(metadata.get("memory_context_used")),
         "retrieved_case_similarity": metadata.get("retrieved_case_similarity"),
+        # ReAct / tool-calling metrics
+        "react_iterations_engineer": int(metadata.get("react_iterations") or 1),
+        "react_reviewer_triggered": bool(metadata.get("reviewer_react_triggered")),
+        "coverage_repair_applied_flag": bool(metadata.get("coverage_repair_applied")),
         **item_counts,
     }
 
@@ -244,6 +248,8 @@ def summarize_metrics(case_results: list[dict[str, Any]]) -> dict[str, Any]:
             "avg_memory_hits": None,
             "memory_context_used_rate": None,
             "avg_retrieved_case_similarity": None,
+            "avg_react_iterations_engineer": None,
+            "react_reviewer_triggered_rate": None,
             "task_submit_latency_ms": None,
             "api_timeout_rate": None,
             "background_task_success_rate": None,
@@ -302,6 +308,9 @@ def summarize_metrics(case_results: list[dict[str, Any]]) -> dict[str, Any]:
         "avg_retrieved_case_similarity": _avg_optional_float(
             case_results, "retrieved_case_similarity"
         ),
+        # ReAct metrics
+        "avg_react_iterations_engineer": _avg_float(metrics, "react_iterations_engineer"),
+        "react_reviewer_triggered_rate": _avg_bool(metrics, "react_reviewer_triggered"),
         # Async/background task metrics. These are populated by API-level evals.
         "task_submit_latency_ms": _avg_optional_float(
             case_results, "task_submit_latency_ms"
