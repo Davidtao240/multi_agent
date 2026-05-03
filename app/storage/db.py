@@ -5,6 +5,9 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+from typing import AsyncGenerator
+
 from sqlalchemy import Column, DateTime, Integer, String, Text, func
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
@@ -78,7 +81,12 @@ async def init_db():
         await conn.run_sync(Base.metadata.create_all)
 
 
-async def get_db_session() -> AsyncSession:
-    """获取一个数据库会话。"""
+@asynccontextmanager
+async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
+    """获取一个数据库会话（异步上下文管理器，自动 close）。"""
     factory = await get_session_factory()
-    return factory()
+    session = factory()
+    try:
+        yield session
+    finally:
+        await session.close()

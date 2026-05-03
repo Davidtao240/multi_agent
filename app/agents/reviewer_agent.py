@@ -6,15 +6,15 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 
 from app.core.config import get_settings
-from app.core.llm import get_structured_llm
+from app.core.llm import get_llm_with_tools, get_structured_llm
 from app.core.logger import logger
 from app.core.prompts import REVIEWER_SYSTEM_PROMPT, REVIEWER_USER_PROMPT
 from app.graph.state import AgentState
 from app.schemas.review import ReviewResult, ReviewTargetType
-from app.storage.repo_memory import search_memory_sync
+from app.tools.agent_tools import REVIEWER_TOOLS
 from app.tools.coverage_metrics import (
     collect_feature_terms,
     missing_feature_mappings,
@@ -36,12 +36,9 @@ def reviewer_node(state: AgentState) -> dict:
     memory_hits = []
     memory_context = ""
     if _memory_enabled(metadata):
-        memory_hits = search_memory_sync(
-            _build_review_memory_query(prd_doc, technical_design, clarified_req, metadata),
-            top_k=get_settings().memory_top_k,
-            memory_types=["review", "architecture_pattern"],
+        memory_context, memory_hits = _run_reviewer_tool_calling(
+            prd_doc, technical_design, clarified_req
         )
-        memory_context = _format_memory_context(memory_hits)
 
     structured_llm = get_structured_llm(ReviewResult)
     messages = [
@@ -58,7 +55,37 @@ def reviewer_node(state: AgentState) -> dict:
     ]
 
     result: ReviewResult = structured_llm.invoke(messages)
-    result_dict = _apply_rule_based_adjustment(result.model_dump(), prd_doc, technical_design)
+    result_dict = result.model_dump()
+    llm_passed = result_dict.get("passed", False)
+
+    result_dict = _apply_rule_based_adjustment(result_dict, prd_doc, technical_design)
+    rule_passed = result_dict.get("passed", False)
+
+    # ReAct：若规则强制推翻了 LLM 的判断，把冲突点反馈给 LLM 重新评审一次
+    if llm_passed and not rule_passed:
+        conflict_issues = [
+            i for i in result_dict.get("issues", [])
+            if i.get("severity") in ("high", "medium")
+        ]
+        conflict_lines = [
+            "你的评审结论为"通过"，但以下覆盖率问题不满足交付标准，请重新评审并给出"未通过"结论："
+        ]
+        for issue in conflict_issues[:5]:
+            conflict_lines.append(f"- [{issue.get('severity')}] {issue.get('description', '')}")
+        conflict_lines.append("请基于以上问题重新输出完整的评审结论。")
+
+        messages.append(HumanMessage(content="\n".join(conflict_lines)))
+        result2: ReviewResult = structured_llm.invoke(messages)
+        result_dict = _apply_rule_based_adjustment(result2.model_dump(), prd_doc, technical_design)
+
+        logger.info(
+            "Reviewer ReAct 第 2 轮（规则冲突修正）",
+            extra={
+                "node": "reviewer",
+                "passed": result_dict.get("passed"),
+                "overall_score": result_dict.get("overall_score"),
+            },
+        )
 
     reflow_count = int(state.get("reflow_count", 0) or 0)
     reflow_target = _target_value(result_dict.get("reflow_target"))
@@ -173,53 +200,57 @@ def _memory_enabled(metadata: dict[str, Any]) -> bool:
     return bool(get_settings().memory_enabled)
 
 
-def _build_review_memory_query(
+def _run_reviewer_tool_calling(
     prd_doc: dict[str, Any],
     technical_design: dict[str, Any],
     clarified_req: dict[str, Any],
-    metadata: dict[str, Any],
-) -> str:
-    feature_names = [
-        str(module.get("name") or "")
-        for module in prd_doc.get("feature_modules") or []
-        if isinstance(module, dict)
-    ]
-    return " ".join(
-        part
-        for part in [
-            str(metadata.get("domain") or ""),
-            str(clarified_req.get("goal") or ""),
-            " ".join(feature_names),
-            json.dumps(technical_design.get("api_endpoints") or [], ensure_ascii=False),
-            json.dumps(technical_design.get("db_schema") or {}, ensure_ascii=False),
-        ]
-        if part
+) -> tuple[str, list[dict]]:
+    """Tool calling 预热阶段：让 Reviewer LLM 主动检索历史评审和架构模式。"""
+    tool_map = {t.name: t for t in REVIEWER_TOOLS}
+    llm_with_tools = get_llm_with_tools(REVIEWER_TOOLS)
+
+    feature_names = ", ".join(
+        str(m.get("name", "")) for m in (prd_doc.get("feature_modules") or [])
+        if isinstance(m, dict)
     )
+    prep_prompt = (
+        "你是一名技术评审专家，即将评审以下产品的 PRD 和技术设计。\n"
+        f"产品目标：{prd_doc.get('product_goal') or clarified_req.get('goal') or ''}\n"
+        f"核心功能模块：{feature_names}\n"
+        "请先检索相关历史评审记录或架构模式，为本次评审提供参考标准。"
+        "如果不需要额外信息，直接回复"无需检索"即可。"
+    )
+    messages = [HumanMessage(content=prep_prompt)]
+    context_parts: list[str] = []
 
+    for _ in range(3):
+        response = llm_with_tools.invoke(messages)
+        messages.append(response)
 
-def _format_memory_context(memory_hits: list[dict[str, Any]]) -> str:
-    if not memory_hits:
-        return ""
+        if not response.tool_calls:
+            break
+
+        for tc in response.tool_calls:
+            tool_name = tc["name"]
+            tool_id = tc["id"]
+            if tool_name not in tool_map:
+                result_content = f"未知工具：{tool_name}"
+            else:
+                try:
+                    result_content = tool_map[tool_name].invoke(tc["args"])
+                except Exception as exc:
+                    result_content = f"工具调用失败：{exc}"
+
+            messages.append(ToolMessage(content=result_content, tool_call_id=tool_id))
+            if tool_name == "search_memory" and result_content != "未找到相关记忆。":
+                context_parts.append(result_content)
+
+    memory_context = "\n\n".join(context_parts)
     settings = get_settings()
-    max_context_chars = max(0, settings.memory_context_max_chars)
-    max_item_chars = max(0, settings.memory_item_max_chars)
-    lines = []
-    for index, item in enumerate(memory_hits, start=1):
-        metadata = item.get("metadata") or {}
-        content = _truncate_text(str(item.get("content", "")), max_item_chars)
-        lines.append(
-            f"{index}. [{metadata.get('memory_type', 'memory')} score={item.get('score')}] "
-            f"{content}"
-        )
-    return _truncate_text("\n".join(lines), max_context_chars)
+    if len(memory_context) > settings.memory_context_max_chars:
+        memory_context = memory_context[: settings.memory_context_max_chars].rstrip() + "\n...[truncated]"
+    return memory_context, []
 
 
 def _target_value(target: Any) -> str:
     return str(getattr(target, "value", target or "none"))
-
-
-def _truncate_text(value: str, max_chars: int) -> str:
-    value = value.strip()
-    if max_chars <= 0 or len(value) <= max_chars:
-        return value
-    return value[:max_chars].rstrip() + "\n...[memory truncated]"

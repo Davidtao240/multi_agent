@@ -61,3 +61,14 @@ def get_structured_llm(schema, *, temperature: float = 0.3, method: str | None =
     settings = get_settings()
     structured_method = method or settings.structured_output_method
     return llm.with_structured_output(schema, method=structured_method)
+
+
+def get_llm_with_tools(tools: list, *, temperature: float = 0.3) -> ChatOpenAI:
+    """获取绑定工具的 LLM 实例，供 tool calling 循环使用。
+
+    qwen-max 通过 DashScope OpenAI 兼容接口支持 function calling，
+    格式与 OpenAI 一致，bind_tools() 可直接使用。
+    每次调用返回新的绑定实例（bind_tools 不可缓存，因为 tools 列表可变），
+    但底层 ChatOpenAI 实例复用 get_llm() 的 lru_cache。
+    """
+    return get_llm(temperature).bind_tools(tools)

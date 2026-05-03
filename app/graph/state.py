@@ -43,6 +43,7 @@ class AgentState(TypedDict, total=False):
     # ── 人工交互 ──────────────────────────────────────────────
     human_feedback: Annotated[str, _replace]
     needs_human_clarification: Annotated[bool, _replace]
+    human_clarification_confirmed: Annotated[bool, _replace]
     human_approved: Annotated[bool, _replace]
 
     # ── 流程控制 ──────────────────────────────────────────────

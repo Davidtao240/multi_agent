@@ -29,6 +29,21 @@ _queue: asyncio.Queue[WorkflowJob] | None = None
 _worker_task: asyncio.Task | None = None
 _stop_event: asyncio.Event | None = None
 
+# per-task 进度队列：task_id -> asyncio.Queue，SSE 端点从这里读取事件
+_progress_queues: dict[str, asyncio.Queue] = {}
+_PROGRESS_SENTINEL = None  # 放入 queue 表示流结束
+
+
+def get_or_create_progress_queue(task_id: str) -> asyncio.Queue:
+    """获取或创建 task 的进度队列，SSE 端点调用。"""
+    if task_id not in _progress_queues:
+        _progress_queues[task_id] = asyncio.Queue(maxsize=256)
+    return _progress_queues[task_id]
+
+
+def _drop_progress_queue(task_id: str) -> None:
+    _progress_queues.pop(task_id, None)
+
 
 async def start_worker(*, recover: bool = True) -> None:
     """Start the background worker once per process."""
@@ -181,21 +196,24 @@ async def _run_job(job: WorkflowJob) -> None:
     graph = get_graph()
     config = make_config(job.task_id)
     started = time.perf_counter()
+    progress_q = _progress_queues.get(job.task_id)
+
     try:
+        # 同步节点必须在线程里跑，避免阻塞事件循环
+        # 节点进度通过执行前后的 checkpoint history diff 推断，而非 astream_events
         result = await asyncio.to_thread(graph.invoke, job.payload, config)
     except Exception as exc:
-        state_snapshot = merge_task_metric(
-            state_snapshot,
-            background_task_success=False,
-            node_error_count=1,
-        )
+        state_snapshot = merge_task_metric(state_snapshot, background_task_success=False, node_error_count=1)
         state_snapshot["error_message"] = str(exc)
         await repo_task.update_task(
-            job.task_id,
-            status="error",
+            job.task_id, status="error",
             current_node=state_snapshot.get("current_node", ""),
             state_snapshot=state_snapshot,
         )
+        if progress_q is not None:
+            await _push(progress_q, {"type": "error", "message": str(exc)})
+            await progress_q.put(_PROGRESS_SENTINEL)
+            _drop_progress_queue(job.task_id)
         logger.error(f"Workflow execution failed: {exc}", extra={"task_id": job.task_id})
         return
 
@@ -223,6 +241,25 @@ async def _run_job(job: WorkflowJob) -> None:
     )
     if status == "completed":
         await repo_task.update_task(job.task_id, result=state_snapshot)
+
+    # 推送节点完成事件和最终状态到进度队列
+    if progress_q is not None:
+        node = state_snapshot.get("current_node", "")
+        if node:
+            await _push(progress_q, {"type": "node_end", "node": node, "output": {}})
+        if interrupt_info:
+            await _push(progress_q, {"type": "interrupt", "node": node, "data": interrupt_info})
+        await _push(progress_q, {"type": "done", "status": status})
+        await progress_q.put(_PROGRESS_SENTINEL)
+        _drop_progress_queue(job.task_id)
+
+
+async def _push(q: asyncio.Queue, event: dict) -> None:
+    """非阻塞推送，queue 满时丢弃（SSE 客户端未连接时不阻塞 worker）。"""
+    try:
+        q.put_nowait(event)
+    except asyncio.QueueFull:
+        pass
 
 
 def extract_interrupt(result: Any) -> Any | None:

@@ -8,16 +8,18 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 
-from app.core.llm import get_structured_llm
+from app.core.llm import get_llm_with_tools, get_structured_llm
 from app.core.logger import logger
 from app.core.config import get_settings
 from app.core.prompts import ENGINEER_SYSTEM_PROMPT, ENGINEER_USER_PROMPT
 from app.graph.state import AgentState
 from app.schemas.design import TechnicalDesign
+from app.tools.agent_tools import ENGINEER_PREP_TOOLS
 from app.storage.repo_memory import search_memory_sync
 from app.tools.coverage_metrics import (
+    missing_feature_mappings,
     repair_feature_mappings,
     score_api_feature_coverage,
     score_db_feature_coverage,
@@ -48,16 +50,14 @@ def engineer_node(state: AgentState) -> dict:
             for issue in issues:
                 extra_context += f"- [{issue.get('severity')}] {issue.get('description')}: {issue.get('suggestion')}\n"
 
-    memory_hits = []
+    # Tool calling 预热阶段：让 LLM 主动决定是否检索 memory，而非每次强制注入
+    # memory_enabled 时才启用，否则跳过，memory_context 保持空字符串
+    memory_hits: list[dict] = []
     memory_context = ""
     if _memory_enabled(metadata):
-        memory_query = _build_memory_query(prd_doc, clarified_req, metadata)
-        memory_hits = search_memory_sync(
-            memory_query,
-            top_k=get_settings().memory_top_k,
-            memory_types=["case", "architecture_pattern", "review"],
+        memory_context, memory_hits = _run_tool_calling_phase(
+            prd_doc, clarified_req, extra_context
         )
-        memory_context = _format_memory_context(memory_hits)
 
     structured_llm = get_structured_llm(TechnicalDesign)
 
@@ -73,8 +73,48 @@ def engineer_node(state: AgentState) -> dict:
         ),
     ]
 
-    result: TechnicalDesign = structured_llm.invoke(messages)
-    result_dict = result.model_dump()
+    # ReAct 循环：最多 3 轮，每轮检查覆盖率，不达标则反馈给 LLM 要求补充
+    _COVERAGE_THRESHOLD = 0.8
+    _MAX_REACT_ITERATIONS = 3
+    result_dict: dict = {}
+    react_iterations = 0
+
+    for react_iterations in range(1, _MAX_REACT_ITERATIONS + 1):
+        result: TechnicalDesign = structured_llm.invoke(messages)
+        result_dict = result.model_dump()
+
+        api_coverage = score_api_feature_coverage(prd_doc, result_dict)
+        db_coverage = score_db_feature_coverage(prd_doc, result_dict)
+
+        logger.info(
+            f"Engineer ReAct 第 {react_iterations} 轮",
+            extra={
+                "node": "engineer",
+                "api_coverage": round(api_coverage, 3),
+                "db_coverage": round(db_coverage, 3),
+            },
+        )
+
+        if api_coverage >= _COVERAGE_THRESHOLD and db_coverage >= _COVERAGE_THRESHOLD:
+            break  # 覆盖率达标，退出循环
+
+        if react_iterations == _MAX_REACT_ITERATIONS:
+            break  # 达到上限，不再追加反馈消息
+
+        # 把覆盖率问题反馈给 LLM，只传缺失模块摘要，不传完整设计 JSON（避免上下文爆炸）
+        missing = missing_feature_mappings(prd_doc, result_dict)
+        feedback_lines = [
+            f"当前 API 覆盖率 {api_coverage:.0%}，DB 覆盖率 {db_coverage:.0%}，未达到 {_COVERAGE_THRESHOLD:.0%} 要求。",
+            "请补充以下功能模块的 API 端点和数据库表设计：",
+        ]
+        if missing["api"]:
+            feedback_lines.append(f"缺少 API 的模块：{', '.join(missing['api'])}")
+        if missing["db"]:
+            feedback_lines.append(f"缺少 DB 表的模块：{', '.join(missing['db'])}")
+        feedback_lines.append("请在原有设计基础上补充，保持其他内容不变，重新输出完整的技术设计。")
+
+        messages.append(HumanMessage(content="\n".join(feedback_lines)))
+
     raw_prd_tech_coverage = score_prd_tech_coverage(prd_doc, result_dict)
     raw_api_coverage = score_api_feature_coverage(prd_doc, result_dict)
     raw_db_coverage = score_db_feature_coverage(prd_doc, result_dict)
@@ -89,6 +129,7 @@ def engineer_node(state: AgentState) -> dict:
             "node": "engineer",
             "api_count": api_count,
             "table_count": table_count,
+            "react_iterations": react_iterations,
             "coverage_repair_api_count": len(coverage_repair["api"]),
             "coverage_repair_db_count": len(coverage_repair["db"]),
         },
@@ -113,6 +154,7 @@ def engineer_node(state: AgentState) -> dict:
             **metadata,
             "memory_context_used": bool(memory_context),
             "memory_hit_count": len(memory_hits),
+            "react_iterations": react_iterations,
             "raw_prd_tech_coverage_rate": raw_prd_tech_coverage,
             "raw_api_feature_coverage_rate": raw_api_coverage,
             "raw_db_feature_coverage_rate": raw_db_coverage,
@@ -132,45 +174,70 @@ def _memory_enabled(metadata: dict) -> bool:
     return bool(get_settings().memory_enabled)
 
 
-def _build_memory_query(prd_doc: dict, clarified_req: dict, metadata: dict) -> str:
-    feature_parts = []
-    for module in prd_doc.get("feature_modules") or []:
-        if not isinstance(module, dict):
-            continue
-        feature_parts.append(str(module.get("name") or ""))
-        feature_parts.extend(str(item) for item in module.get("sub_features") or [])
-    return " ".join(
-        part
-        for part in [
-            str(metadata.get("domain") or ""),
-            str(clarified_req.get("goal") or ""),
-            " ".join(str(item) for item in clarified_req.get("core_features") or []),
-            str(prd_doc.get("product_name") or ""),
-            " ".join(feature_parts),
-        ]
-        if part
+def _run_tool_calling_phase(
+    prd_doc: dict,
+    clarified_req: dict,
+    extra_context: str,
+) -> tuple[str, list[dict]]:
+    """Tool calling 预热阶段：让 LLM 主动决定调用哪些工具收集上下文。
+
+    返回 (memory_context_str, memory_hits_list)。
+    最多执行 5 轮工具调用，防止无限循环。
+    """
+    tool_map = {t.name: t for t in ENGINEER_PREP_TOOLS}
+    llm_with_tools = get_llm_with_tools(ENGINEER_PREP_TOOLS)
+
+    feature_names = ", ".join(
+        str(m.get("name", "")) for m in (prd_doc.get("feature_modules") or [])
+        if isinstance(m, dict)
     )
+    prep_prompt = (
+        "你是一名技术架构师，即将为以下需求生成技术设计方案。\n"
+        f"产品目标：{prd_doc.get('product_goal') or clarified_req.get('goal') or ''}\n"
+        f"核心功能模块：{feature_names}\n"
+        "请先使用工具检索相关历史案例或架构模式，为后续设计提供参考。"
+        "如果不需要额外信息，直接回复"无需检索"即可。"
+    )
+    messages = [HumanMessage(content=prep_prompt)]
 
+    all_memory_hits: list[dict] = []
+    context_parts: list[str] = []
 
-def _format_memory_context(memory_hits: list[dict]) -> str:
-    if not memory_hits:
-        return ""
+    for _ in range(5):
+        response = llm_with_tools.invoke(messages)
+        messages.append(response)
+
+        if not response.tool_calls:
+            break
+
+        for tc in response.tool_calls:
+            tool_name = tc["name"]
+            tool_args = tc["args"]
+            tool_id = tc["id"]
+
+            if tool_name not in tool_map:
+                result_content = f"未知工具：{tool_name}"
+            else:
+                try:
+                    result_content = tool_map[tool_name].invoke(tool_args)
+                except Exception as exc:
+                    result_content = f"工具调用失败：{exc}"
+
+            messages.append(ToolMessage(content=result_content, tool_call_id=tool_id))
+
+            # 收集 search_memory 的原始 hits，用于 metadata 统计
+            if tool_name == "search_memory" and result_content != "未找到相关记忆。":
+                context_parts.append(result_content)
+                raw_hits = search_memory_sync(
+                    tool_args.get("query", ""),
+                    top_k=get_settings().memory_top_k,
+                    memory_types=[tool_args.get("memory_type", "case")],
+                )
+                all_memory_hits.extend(raw_hits)
+
+    memory_context = "\n\n".join(context_parts)
     settings = get_settings()
-    max_context_chars = max(0, settings.memory_context_max_chars)
-    max_item_chars = max(0, settings.memory_item_max_chars)
-    lines = []
-    for index, item in enumerate(memory_hits, start=1):
-        metadata = item.get("metadata") or {}
-        content = _truncate_text(str(item.get("content", "")), max_item_chars)
-        lines.append(
-            f"{index}. [{metadata.get('memory_type', 'memory')} score={item.get('score')}] "
-            f"{content}"
-        )
-    return _truncate_text("\n".join(lines), max_context_chars)
+    if len(memory_context) > settings.memory_context_max_chars:
+        memory_context = memory_context[: settings.memory_context_max_chars].rstrip() + "\n...[truncated]"
 
-
-def _truncate_text(value: str, max_chars: int) -> str:
-    value = value.strip()
-    if max_chars <= 0 or len(value) <= max_chars:
-        return value
-    return value[:max_chars].rstrip() + "\n...[memory truncated]"
+    return memory_context, all_memory_hits

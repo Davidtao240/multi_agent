@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.routes_task import router as task_router
+from app.api.routes_stream import router as stream_router
 from app.core.task_queue import start_worker, stop_worker
 from app.storage.db import init_db
 
@@ -29,6 +30,7 @@ app = FastAPI(
 )
 
 app.include_router(task_router)
+app.include_router(stream_router)
 
 
 @app.get("/health")

@@ -13,7 +13,7 @@ from app.storage.db import TaskRecord, FeedbackRecord, get_db_session
 async def create_task(user_input: str) -> str:
     """创建新任务，返回 task_id。"""
     task_id = str(uuid.uuid4())[:8]
-    async with await get_db_session() as session:
+    async with get_db_session() as session:
         record = TaskRecord(
             task_id=task_id,
             user_input=user_input,
@@ -26,7 +26,7 @@ async def create_task(user_input: str) -> str:
 
 async def get_task(task_id: str) -> dict | None:
     """根据 task_id 查询任务。"""
-    async with await get_db_session() as session:
+    async with get_db_session() as session:
         stmt = select(TaskRecord).where(TaskRecord.task_id == task_id)
         result = await session.execute(stmt)
         record = result.scalar_one_or_none()
@@ -47,7 +47,7 @@ async def get_task(task_id: str) -> dict | None:
 
 async def update_task(task_id: str, **kwargs) -> None:
     """更新任务字段。"""
-    async with await get_db_session() as session:
+    async with get_db_session() as session:
         # 特殊处理 dict -> json 字段
         for key in ("state_snapshot", "result"):
             if key in kwargs and isinstance(kwargs[key], dict):
@@ -59,7 +59,7 @@ async def update_task(task_id: str, **kwargs) -> None:
 
 async def save_feedback(task_id: str, content: str, node: str = "", feedback_type: str = "general") -> None:
     """保存人工反馈记录。"""
-    async with await get_db_session() as session:
+    async with get_db_session() as session:
         record = FeedbackRecord(
             task_id=task_id,
             node=node,
@@ -72,7 +72,7 @@ async def save_feedback(task_id: str, content: str, node: str = "", feedback_typ
 
 async def list_tasks(limit: int = 50, offset: int = 0) -> list[dict]:
     """列出任务（分页）。"""
-    async with await get_db_session() as session:
+    async with get_db_session() as session:
         stmt = (
             select(TaskRecord)
             .order_by(TaskRecord.created_at.desc())
@@ -97,7 +97,7 @@ async def list_tasks_by_status(statuses: list[str], limit: int = 200) -> list[di
     """List tasks whose status is in the provided set."""
     if not statuses:
         return []
-    async with await get_db_session() as session:
+    async with get_db_session() as session:
         stmt = (
             select(TaskRecord)
             .where(TaskRecord.status.in_(statuses))

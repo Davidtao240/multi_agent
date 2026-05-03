@@ -19,6 +19,7 @@ from app.core.llm import get_llm
 from app.core.logger import logger
 from app.core.prompts import INPUT_NORMALIZE_PROMPT
 from app.graph.state import AgentState
+from app.storage.repo_memory import save_memory_sync
 
 
 def input_normalize_node(state: AgentState) -> dict:
@@ -162,10 +163,12 @@ def package_output_node(state: AgentState) -> dict:
         extra={"node": "package_output"},
     )
 
+    _save_task_to_memory(state)
+
     return {
         "current_node": "package_output",
         "next_action": "completed",
-        "metadata": final_output["metadata"],
+        "metadata": final_output,
         "execution_logs": [
             {
                 "node": "package_output",
@@ -174,3 +177,110 @@ def package_output_node(state: AgentState) -> dict:
             }
         ],
     }
+
+
+def _save_task_to_memory(state: AgentState) -> None:
+    """任务完成后将高质量产物写入 memory，供后续任务检索复用。"""
+    review = state.get("review_result") or {}
+    # 只保存通过评审且评分达标的产物
+    if not review.get("passed", False) or (review.get("overall_score") or 0) < 7:
+        return
+
+    task_id = state.get("task_id", "")
+    prd = state.get("prd_doc") or {}
+    design = state.get("technical_design") or {}
+    clarified_req = state.get("clarified_requirement") or {}
+    domain = str((state.get("metadata") or {}).get("domain") or prd.get("domain") or "")
+    product_name = str(prd.get("product_name") or "")
+    tags = ",".join(str(f) for f in (clarified_req.get("core_features") or [])[:5])
+
+    # 1. 写入 case：结构化摘要，供 Engineer 检索相似案例
+    #    只存关键信息而非完整 JSON，避免检索后注入 prompt 时上下文爆炸
+    api_endpoints = design.get("api_endpoints") or []
+    tables = (design.get("db_schema") or {}).get("tables") or []
+    feature_modules = prd.get("feature_modules") or []
+
+    case_summary_parts = [
+        f"产品：{product_name}",
+        f"领域：{domain}",
+        f"目标：{prd.get('product_goal') or clarified_req.get('goal') or ''}",
+        f"核心功能：{', '.join(str(f.get('name', '')) for f in feature_modules[:6] if isinstance(f, dict))}",
+        f"API 端点数：{len(api_endpoints)}，示例：{', '.join(str(e.get('path', '')) for e in api_endpoints[:5])}",
+        f"DB 表数：{len(tables)}，示例：{', '.join(str(t.get('table_name', '')) for t in tables[:5])}",
+        f"评审评分：{review.get('overall_score')}",
+    ]
+    case_summary = "\n".join(line for line in case_summary_parts if line.split("：", 1)[-1].strip())
+
+    save_memory_sync(
+        content=case_summary,
+        metadata={
+            "memory_type": "case",
+            "task_id": task_id,
+            "domain": domain,
+            "product_name": product_name,
+            "overall_score": review.get("overall_score"),
+            "source": "runtime",
+            "tags": tags,
+        },
+        memory_id=f"case_{task_id}",
+    )
+
+    # 2. 写入 architecture_pattern：架构关键决策摘要，供 Engineer/Reviewer 参考
+    arch_decisions = design.get("architecture_decisions") or design.get("tech_stack") or {}
+    if arch_decisions:
+        # 只取顶层 key-value，避免嵌套 JSON 过长
+        arch_lines = []
+        for k, v in arch_decisions.items():
+            v_str = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+            arch_lines.append(f"{k}: {v_str[:120]}")
+        arch_summary = f"产品：{product_name}，领域：{domain}\n" + "\n".join(arch_lines[:10])
+        save_memory_sync(
+            content=arch_summary,
+            metadata={
+                "memory_type": "architecture_pattern",
+                "task_id": task_id,
+                "domain": domain,
+                "product_name": product_name,
+                "source": "runtime",
+                "tags": tags,
+            },
+            memory_id=f"arch_{task_id}",
+        )
+
+    # 3. 写入 review：评审摘要，供 Reviewer 参考历史评审模式
+    review_summary_parts = [
+        f"产品：{product_name}，领域：{domain}",
+        f"评分：{review.get('overall_score')}，通过：{review.get('passed')}",
+        f"总结：{str(review.get('summary') or '')[:200]}",
+    ]
+    issues = review.get("issues") or []
+    if issues:
+        issue_lines = [
+            f"- [{i.get('severity')}] {i.get('description', '')[:80]}"
+            for i in issues[:5]
+        ]
+        review_summary_parts.append("主要问题：\n" + "\n".join(issue_lines))
+    suggestions = review.get("suggestions") or []
+    if suggestions:
+        review_summary_parts.append(
+            "建议：" + "；".join(str(s)[:60] for s in suggestions[:4])
+        )
+
+    save_memory_sync(
+        content="\n".join(review_summary_parts),
+        metadata={
+            "memory_type": "review",
+            "task_id": task_id,
+            "domain": domain,
+            "product_name": product_name,
+            "overall_score": review.get("overall_score"),
+            "source": "runtime",
+            "tags": tags,
+        },
+        memory_id=f"review_{task_id}",
+    )
+
+    logger.info(
+        "Memory 写入完成",
+        extra={"node": "package_output", "task_id": task_id, "domain": domain},
+    )
